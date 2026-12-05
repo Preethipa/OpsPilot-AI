@@ -8,3 +8,11 @@ AI-powered Operations Management Platform built using the MERN stack, featuring 
 - API: REST API
 - Authentication: JWT
 - AI integration: AI-powered operational insights
+
+# Authentication architecture
+- OpsPilot AI Frontend (React + TypeScript)
+- Authentication API (Register · Login · Logout · Profile)
+- bcrypt (Password hashing)
+- JWT (Token authentication)
+- MongoDB (Users Collection)
+
