@@ -16,7 +16,7 @@ AI-powered Operations Management Platform built using the MERN stack, featuring 
 - JWT (Token authentication)
 - MongoDB (Users Collection)
 
-# OpsPilot AI development roadmap
+# Development roadmap
 1. Phase 1 – Backend Foundation
    - Express + MongoDB connection
    - User registration and login
