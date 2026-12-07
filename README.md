@@ -3,7 +3,7 @@ AI-powered Operations Management Platform built using the MERN stack, featuring 
 
 # Technology stack
 - Frontend: React.js, TypeScript, Material UI
-- Backend: Node.js, Express.js
+- Backend: Node.js, TypeScript, Express.js
 - Database: MongoDB
 - API: REST API
 - Authentication: JWT
