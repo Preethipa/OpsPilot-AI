@@ -1,22 +1,39 @@
-const mongoose = require("mongoose");
-const User = require("../models/User");
+
+import mongoose from "mongoose";
+import type { Request, Response } from "express";
+import User, { UserRole } from "../models/User";
+
+// Check MongoDB duplicate key error
+const isDuplicateKeyError = (
+  error: unknown
+): error is { code: number } => {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === 11000
+  );
+};
 
 // GET /api/users
-const getUsers = async (req, res) => {
+export const getUsers = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
-    const users = await User.find() //retrieves all users.
-      .select("-password")  //excludes the password field.
+    const users = await User.find()
+      .select("-password")
       .sort({ createdAt: -1 });
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       count: users.length,
       users,
     });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("Get users error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Failed to fetch users.",
     });
@@ -24,34 +41,39 @@ const getUsers = async (req, res) => {
 };
 
 // GET /api/users/:id
-const getUserById = async (req, res) => {
+export const getUserById = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
     const { id } = req.params;
 
-    if (!mongoose.isValidObjectId(id)) { //validates the ID before querying.
-      return res.status(400).json({
+    if (!mongoose.isValidObjectId(id)) {
+      res.status(400).json({
         success: false,
         message: "Invalid user ID.",
       });
+      return;
     }
 
-    const user = await User.findById(id).select("-password"); // retrieves one user using MongoDB's _id. by excludes the password field.
+    const user = await User.findById(id).select("-password");
 
     if (!user) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "User not found.",
       });
+      return;
     }
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       user,
     });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("Get user error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Failed to fetch user.",
     });
@@ -59,32 +81,42 @@ const getUserById = async (req, res) => {
 };
 
 // PUT /api/users/:id
-const updateUser = async (req, res) => {
+export const updateUser = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
     const { id } = req.params;
-    const { name, email } = req.body;
+
+    const { name, email } = req.body as {
+      name?: string;
+      email?: string;
+    };
 
     if (!mongoose.isValidObjectId(id)) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "Invalid user ID.",
       });
+      return;
     }
 
     if (!name && !email) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "Please provide name or email to update.",
       });
+      return;
     }
 
     const user = await User.findById(id);
 
     if (!user) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "User not found.",
       });
+      return;
     }
 
     if (name !== undefined) user.name = name;
@@ -92,7 +124,7 @@ const updateUser = async (req, res) => {
 
     await user.save();
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       message: "User updated successfully.",
       user: {
@@ -103,17 +135,18 @@ const updateUser = async (req, res) => {
         isActive: user.isActive,
       },
     });
-  } catch (error) {
-    if (error.code === 11000) {
-      return res.status(409).json({
+  } catch (error: unknown) {
+    if (isDuplicateKeyError(error)) {
+      res.status(409).json({
         success: false,
         message: "Email already exists.",
       });
+      return;
     }
 
     console.error("Update user error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Failed to update user.",
     });
@@ -121,44 +154,53 @@ const updateUser = async (req, res) => {
 };
 
 // PATCH /api/users/:id/role
-const changeUserRole = async (req, res) => {
+export const changeUserRole = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
     const { id } = req.params;
-    const { role } = req.body;
+    const { role } = req.body as { role?: unknown };
 
-    // Validate MongoDB ID
     if (!mongoose.isValidObjectId(id)) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "Invalid user ID.",
       });
+      return;
     }
 
-    // Validate role
-    const allowedRoles = ["admin", "manager", "technician"];
+    const allowedRoles: UserRole[] = [
+      "admin",
+      "manager",
+      "technician",
+    ];
 
-    if (!allowedRoles.includes(role)) {
-      return res.status(400).json({
+    if (
+      typeof role !== "string" ||
+      !allowedRoles.includes(role as UserRole)
+    ) {
+      res.status(400).json({
         success: false,
         message: "Invalid role. Allowed roles: admin, manager, technician.",
       });
+      return;
     }
 
-    // Find user
     const user = await User.findById(id);
 
     if (!user) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "User not found.",
       });
+      return;
     }
 
-    // Update role
-    user.role = role;
+    user.role = role as UserRole;
     await user.save();
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       message: "User role updated successfully.",
       user: {
@@ -168,10 +210,10 @@ const changeUserRole = async (req, res) => {
         role: user.role,
       },
     });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("Change user role error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Failed to update user role.",
     });
@@ -179,35 +221,47 @@ const changeUserRole = async (req, res) => {
 };
 
 // PATCH /api/users/:id/status
-const updateUserStatus = async (req, res) => {
+export const updateUserStatus = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
     const { id } = req.params;
-    const { isActive } = req.body;
+    const { isActive } = req.body as { isActive?: unknown };
 
-    // Validate MongoDB ID
     if (!mongoose.isValidObjectId(id)) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "Invalid user ID.",
       });
+      return;
     }
 
-    // Validate status
     if (typeof isActive !== "boolean") {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "isActive must be true or false.",
       });
+      return;
     }
 
-    // Find user
     const user = await User.findById(id);
 
     if (!user) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "User not found.",
       });
+      return;
+    }
+
+    // Ensure the authenticated user exists
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        message: "Authentication required.",
+      });
+      return;
     }
 
     // Prevent Admin from deactivating their own account
@@ -215,17 +269,17 @@ const updateUserStatus = async (req, res) => {
       req.user._id.toString() === user._id.toString() &&
       isActive === false
     ) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "You cannot deactivate your own account.",
       });
+      return;
     }
 
-    // Update account status - existing MongoDB user document.
     user.isActive = isActive;
     await user.save();
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       message: `User ${isActive ? "activated" : "deactivated"} successfully.`,
       user: {
@@ -236,10 +290,10 @@ const updateUserStatus = async (req, res) => {
         isActive: user.isActive,
       },
     });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("Update user status error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Failed to update user status.",
     });
@@ -247,57 +301,60 @@ const updateUserStatus = async (req, res) => {
 };
 
 // DELETE /api/users/:id
-const deleteUser = async (req, res) => {
+export const deleteUser = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
     const { id } = req.params;
 
-    // Validate MongoDB ID
     if (!mongoose.isValidObjectId(id)) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "Invalid user ID.",
       });
+      return;
     }
 
-    // Find user
     const user = await User.findById(id);
 
     if (!user) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "User not found.",
       });
+      return;
+    }
+
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        message: "Authentication required.",
+      });
+      return;
     }
 
     // Prevent Admin from deleting their own account
     if (req.user._id.toString() === user._id.toString()) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "You cannot delete your own account.",
       });
+      return;
     }
 
     await User.findByIdAndDelete(id);
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       message: "User deleted successfully.",
     });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("Delete user error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Failed to delete user.",
     });
   }
-};
-
-module.exports = {
-  getUsers,
-  getUserById,
-  updateUser,
-  changeUserRole,
-  updateUserStatus,
-  deleteUser
 };

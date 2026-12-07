@@ -1,7 +1,4 @@
-
-const express = require("express");
-
-const {
+import {
   createWorkOrder,
   getWorkOrders,
   getWorkOrderById,
@@ -9,22 +6,14 @@ const {
   assignTechnician,
   updateWorkOrderStatus,
   deleteWorkOrder,
-} = require("../controllers/workOrderController");
-
-const {
-  protect,
-  authorize,
-} = require("../middleware/authMiddleware");
+} from "../controllers/workOrderController";
+import express from "express";
+import { protect, authorize } from "../middleware/authMiddleware";
 
 const router = express.Router();
 
 // Create work order
-router.post(
-  "/",
-  protect,
-  authorize("admin", "manager"),
-  createWorkOrder
-);
+router.post("/", protect, authorize("admin", "manager"), createWorkOrder);
 
 // Get all work orders
 router.get("/", protect, getWorkOrders);
@@ -33,12 +22,7 @@ router.get("/", protect, getWorkOrders);
 router.get("/:id", protect, getWorkOrderById);
 
 // Update work order
-router.put(
-  "/:id",
-  protect,
-  authorize("admin", "manager"),
-  updateWorkOrder
-);
+router.put("/:id", protect, authorize("admin", "manager"), updateWorkOrder);
 
 // Assign technician
 router.patch(
@@ -49,18 +33,9 @@ router.patch(
 );
 
 // Update work order status
-router.patch(
-  "/:id/status",
-  protect,
-  updateWorkOrderStatus
-);
+router.patch("/:id/status", protect, updateWorkOrderStatus);
 
 // Delete work order
-router.delete(
-  "/:id",
-  protect,
-  authorize("admin"),
-  deleteWorkOrder
-);
+router.delete("/:id", protect, authorize("admin"), deleteWorkOrder);
 
-module.exports = router;
+export default router;

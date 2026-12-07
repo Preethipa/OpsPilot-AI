@@ -1,13 +1,19 @@
 
-const { z } = require("zod");
-const mongoose = require("mongoose");
+import type { Request, Response } from "express";
+import mongoose, { Types } from "mongoose";
+import { z } from "zod";
 
-const WorkOrder = require("../models/WorkOrder");
-const Customer = require("../models/Customer");
-const Asset = require("../models/Asset");
-const User = require("../models/User");
+import WorkOrder from "../models/WorkOrder";
+import Customer from "../models/Customer";
+import Asset from "../models/Asset";
+import User from "../models/User";
 
-// Validation schema
+import type { IWorkOrder, WorkOrderStatus } from "../models/WorkOrder";
+
+// ============================================
+// VALIDATION SCHEMA
+// ============================================
+
 const workOrderSchema = z.object({
   title: z.string().trim().min(3, "Title must contain at least 3 characters"),
 
@@ -23,10 +29,10 @@ const workOrderSchema = z.object({
     "Invalid asset ID"
   ),
 
-  assignedTechnician: z.string().regex(
-    /^[0-9a-fA-F]{24}$/,
-    "Invalid technician ID"
-  ).optional(),
+  assignedTechnician: z
+    .string()
+    .regex(/^[0-9a-fA-F]{24}$/, "Invalid technician ID")
+    .optional(),
 
   serviceType: z.enum([
     "installation",
@@ -41,8 +47,11 @@ const workOrderSchema = z.object({
   dueDate: z.coerce.date().optional(),
 });
 
-// Generate a unique work order number
-const generateWorkOrderNumber = () => {
+// ============================================
+// HELPER FUNCTIONS
+// ============================================
+
+const generateWorkOrderNumber = (): string => {
   const date = new Date();
   const year = date.getFullYear();
   const randomNumber = Math.floor(100000 + Math.random() * 900000);
@@ -50,17 +59,43 @@ const generateWorkOrderNumber = () => {
   return `WO-${year}-${Date.now()}-${randomNumber}`;
 };
 
+const isDuplicateKeyError = (
+  error: unknown
+): error is { code: number } => {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code: unknown }).code === 11000
+  );
+};
+
+// ============================================
 // CREATE WORK ORDER
-const createWorkOrder = async (req, res) => {
+// ============================================
+
+export const createWorkOrder = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        message: "Not authorized",
+      });
+      return;
+    }
+
     const validation = workOrderSchema.safeParse(req.body);
 
     if (!validation.success) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "Validation failed",
         errors: validation.error.flatten().fieldErrors,
       });
+      return;
     }
 
     const {
@@ -79,81 +114,90 @@ const createWorkOrder = async (req, res) => {
     const existingCustomer = await Customer.findById(customer);
 
     if (!existingCustomer) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "Customer not found",
       });
+      return;
     }
 
     if (!existingCustomer.isActive) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "Cannot create a work order for an inactive customer",
       });
+      return;
     }
 
     // Check asset
     const existingAsset = await Asset.findById(asset);
 
     if (!existingAsset) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "Asset not found",
       });
+      return;
     }
 
-    // Ensure asset belongs to the selected customer
-    //This prevents accidentally creating a work order for Customer A using an asset belonging to Customer B.
+    // Ensure asset belongs to selected customer
     if (existingAsset.customer.toString() !== customer) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "The selected asset does not belong to this customer",
       });
+      return;
     }
 
     if (existingAsset.status !== "active") {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
-        message: "Cannot create a work order for an inactive or unavailable asset",
+        message:
+          "Cannot create a work order for an inactive or unavailable asset",
       });
+      return;
     }
 
-    // Validate assigned technician, if provided
+    // Validate assigned technician
     if (assignedTechnician) {
       const technician = await User.findById(assignedTechnician);
 
       if (!technician) {
-        return res.status(404).json({
+        res.status(404).json({
           success: false,
           message: "Technician not found",
         });
+        return;
       }
-      //Only active users with the technician role can be assigned.
+
       if (technician.role !== "technician") {
-        return res.status(400).json({
+        res.status(400).json({
           success: false,
           message: "Selected user is not a technician",
         });
+        return;
       }
 
       if (!technician.isActive) {
-        return res.status(400).json({
+        res.status(400).json({
           success: false,
           message: "Cannot assign work to an inactive technician",
         });
+        return;
       }
     }
 
-    // Generate work order number
     const workOrderNumber = generateWorkOrderNumber();
 
     const workOrder = await WorkOrder.create({
       workOrderNumber,
       title,
       description,
-      customer,
-      asset,
-      assignedTechnician: assignedTechnician || null,
+      customer: new Types.ObjectId(customer),
+      asset: new Types.ObjectId(asset),
+      assignedTechnician: assignedTechnician
+        ? new Types.ObjectId(assignedTechnician)
+        : null,
       serviceType,
       priority: priority || "medium",
       scheduledDate,
@@ -168,32 +212,47 @@ const createWorkOrder = async (req, res) => {
       .populate("assignedTechnician", "name email role")
       .populate("createdBy", "name email");
 
-    return res.status(201).json({
+    res.status(201).json({
       success: true,
       message: "Work order created successfully",
       workOrder: populatedWorkOrder,
     });
-  } catch (error) {
-    if (error.code === 11000) {
-      return res.status(409).json({
+  } catch (error: unknown) {
+    if (isDuplicateKeyError(error)) {
+      res.status(409).json({
         success: false,
         message: "Work order number already exists. Please try again.",
       });
+      return;
     }
 
     console.error("Create work order error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Internal server error",
     });
   }
 };
 
+// ============================================
 // GET ALL WORK ORDERS
-const getWorkOrders = async (req, res) => {
+// ============================================
+
+export const getWorkOrders = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
-    const filter = {};
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        message: "Not authorized",
+      });
+      return;
+    }
+
+    const filter: Record<string, unknown> = {};
 
     // Technicians can only see their assigned work orders
     if (req.user.role === "technician") {
@@ -207,34 +266,51 @@ const getWorkOrders = async (req, res) => {
       .populate("createdBy", "name email")
       .sort({ createdAt: -1 });
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       count: workOrders.length,
       workOrders,
     });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("Get work orders error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Internal server error",
     });
   }
 };
 
+// ============================================
+// GET WORK ORDER BY ID
+// ============================================
 
-const getWorkOrderById = async (req, res) => {
+export const getWorkOrderById = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
-    const { id } = req.params;
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        message: "Not authorized",
+      });
+      return;
+    }
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
+    const id = req.params.id;
+
+    if (typeof id !== "string" || !mongoose.Types.ObjectId.isValid(id)) {
+      res.status(400).json({
         success: false,
         message: "Invalid work order ID",
       });
+      return;
     }
 
-    const filter = { _id: id };
+    const filter: Record<string, unknown> = {
+      _id: id,
+    };
 
     // Technicians can only view their assigned work orders
     if (req.user.role === "technician") {
@@ -248,36 +324,44 @@ const getWorkOrderById = async (req, res) => {
       .populate("createdBy", "name email");
 
     if (!workOrder) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "Work order not found",
       });
+      return;
     }
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       workOrder,
     });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("Get work order by ID error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Internal server error",
     });
   }
 };
 
+// ============================================
+// UPDATE WORK ORDER
+// ============================================
 
-const updateWorkOrder = async (req, res) => {
+export const updateWorkOrder = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = req.params.id;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
+    if (typeof id !== "string" || !mongoose.Types.ObjectId.isValid(id)) {
+      res.status(400).json({
         success: false,
         message: "Invalid work order ID",
       });
+      return;
     }
 
     const updateSchema = workOrderSchema.partial();
@@ -285,70 +369,85 @@ const updateWorkOrder = async (req, res) => {
     const validation = updateSchema.safeParse(req.body);
 
     if (!validation.success) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "Validation failed",
         errors: validation.error.flatten().fieldErrors,
       });
+      return;
     }
 
     const updateData = validation.data;
 
     if (Object.keys(updateData).length === 0) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "Please provide at least one field to update",
       });
+      return;
     }
 
     const existingWorkOrder = await WorkOrder.findById(id);
 
     if (!existingWorkOrder) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "Work order not found",
       });
+      return;
     }
 
-    // Prevent changing completed or cancelled work orders
+    // Prevent editing completed or cancelled work orders
     if (["completed", "cancelled"].includes(existingWorkOrder.status)) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "Completed or cancelled work orders cannot be edited",
       });
+      return;
     }
 
-    const customerId = updateData.customer || existingWorkOrder.customer;
-    const assetId = updateData.asset || existingWorkOrder.asset;
+    const customerId = updateData.customer
+      ? new Types.ObjectId(updateData.customer)
+      : existingWorkOrder.customer;
+
+    const assetId = updateData.asset
+      ? new Types.ObjectId(updateData.asset)
+      : existingWorkOrder.asset;
 
     // Validate customer
     const customer = await Customer.findById(customerId);
 
     if (!customer || !customer.isActive) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "Customer does not exist or is inactive",
       });
+      return;
     }
 
     // Validate asset and customer relationship
     const asset = await Asset.findById(assetId);
 
-    if (!asset || asset.customer.toString() !== customerId.toString()) {
-      return res.status(400).json({
+    if (
+      !asset ||
+      asset.customer.toString() !== customerId.toString()
+    ) {
+      res.status(400).json({
         success: false,
         message: "Invalid asset or asset does not belong to this customer",
       });
+      return;
     }
 
     if (asset.status !== "active") {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "Selected asset is not active",
       });
+      return;
     }
 
-    // Validate technician if provided
+    // Validate technician
     if (updateData.assignedTechnician) {
       const technician = await User.findById(
         updateData.assignedTechnician
@@ -359,21 +458,44 @@ const updateWorkOrder = async (req, res) => {
         technician.role !== "technician" ||
         !technician.isActive
       ) {
-        return res.status(400).json({
+        res.status(400).json({
           success: false,
           message: "Invalid or inactive technician",
         });
+        return;
       }
     }
 
-    // Update status based on technician assignment
-    if (updateData.assignedTechnician && existingWorkOrder.status === "open") {
-      updateData.status = "assigned";
+    const updateFields: Record<string, unknown> = {
+      ...updateData,
+    };
+    
+    //contains the customer ID received from the request.
+    if (updateData.customer) { //checks whether a customer ID was provided.
+      updateFields.customer = new Types.ObjectId(updateData.customer);
+    }
+
+    if (updateData.asset) {
+      updateFields.asset = new Types.ObjectId(updateData.asset);
+    }
+
+    if (updateData.assignedTechnician) {
+      updateFields.assignedTechnician = new Types.ObjectId( //converts the string into a MongoDB ObjectId.
+        updateData.assignedTechnician
+      );
+    }
+
+    // Update status when technician is assigned
+    if (
+      updateData.assignedTechnician &&
+      existingWorkOrder.status === "open"
+    ) {
+      updateFields.status = "assigned";
     }
 
     const workOrder = await WorkOrder.findByIdAndUpdate(
       id,
-      { $set: updateData },
+      { $set: updateFields } as mongoose.UpdateQuery<IWorkOrder>,
       {
         new: true,
         runValidators: true,
@@ -384,31 +506,38 @@ const updateWorkOrder = async (req, res) => {
       .populate("assignedTechnician", "name email role")
       .populate("createdBy", "name email");
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       message: "Work order updated successfully",
       workOrder,
     });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("Update work order error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Internal server error",
     });
   }
 };
 
+// ============================================
+// ASSIGN TECHNICIAN
+// ============================================
 
-const assignTechnician = async (req, res) => {
+export const assignTechnician = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = req.params.id;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
+    if (typeof id !== "string" || !mongoose.Types.ObjectId.isValid(id)) {
+      res.status(400).json({
         success: false,
         message: "Invalid work order ID",
       });
+      return;
     }
 
     const assignmentSchema = z.object({
@@ -421,27 +550,30 @@ const assignTechnician = async (req, res) => {
     const validation = assignmentSchema.safeParse(req.body);
 
     if (!validation.success) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "Invalid technician ID",
         errors: validation.error.flatten().fieldErrors,
       });
+      return;
     }
 
     const workOrder = await WorkOrder.findById(id);
 
     if (!workOrder) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "Work order not found",
       });
+      return;
     }
 
     if (["completed", "cancelled"].includes(workOrder.status)) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "Cannot assign a completed or cancelled work order",
       });
+      return;
     }
 
     const technician = await User.findById(
@@ -449,27 +581,30 @@ const assignTechnician = async (req, res) => {
     );
 
     if (!technician) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "Technician not found",
       });
+      return;
     }
 
     if (technician.role !== "technician") {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "Selected user is not a technician",
       });
+      return;
     }
 
     if (!technician.isActive) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "Cannot assign work to an inactive technician",
       });
+      return;
     }
 
-    workOrder.assignedTechnician = technician._id;
+    workOrder.assignedTechnician = technician._id as Types.ObjectId;
 
     if (workOrder.status === "open") {
       workOrder.status = "assigned";
@@ -484,31 +619,47 @@ const assignTechnician = async (req, res) => {
       { path: "createdBy", select: "name email" },
     ]);
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       message: "Technician assigned successfully",
       workOrder,
     });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("Assign technician error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Internal server error",
     });
   }
 };
 
+// ============================================
+// UPDATE WORK ORDER STATUS
+// ============================================
 
-const updateWorkOrderStatus = async (req, res) => {
+//open → assigned → in_progress → on_hold → in_progress → completed
+export const updateWorkOrderStatus = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
-    const { id } = req.params;
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        message: "Not authorized",
+      });
+      return;
+    }
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
+    const id = req.params.id;
+
+    if (typeof id !== "string" || !mongoose.Types.ObjectId.isValid(id)) {
+      res.status(400).json({
         success: false,
         message: "Invalid work order ID",
       });
+      return;
     }
 
     const statusSchema = z.object({
@@ -525,20 +676,22 @@ const updateWorkOrderStatus = async (req, res) => {
     const validation = statusSchema.safeParse(req.body);
 
     if (!validation.success) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "Invalid work order status",
         errors: validation.error.flatten().fieldErrors,
       });
+      return;
     }
 
     const workOrder = await WorkOrder.findById(id);
 
     if (!workOrder) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "Work order not found",
       });
+      return;
     }
 
     const newStatus = validation.data.status;
@@ -547,16 +700,21 @@ const updateWorkOrderStatus = async (req, res) => {
     // Technicians can only update their own assigned work orders
     if (
       req.user.role === "technician" &&
-      workOrder.assignedTechnician?.toString() !== req.user._id.toString()
+      workOrder.assignedTechnician?.toString() !==
+      req.user._id.toString()
     ) {
-      return res.status(403).json({
+      res.status(403).json({
         success: false,
         message: "You can only update your assigned work orders",
       });
+      return;
     }
 
-    // Define allowed transitions
-    const allowedTransitions = {
+    // Allowed status transitions
+    const allowedTransitions: Record<
+      WorkOrderStatus,
+      WorkOrderStatus[]
+    > = {
       open: ["assigned", "cancelled"],
       assigned: ["in_progress", "cancelled"],
       in_progress: ["on_hold", "completed"],
@@ -566,18 +724,20 @@ const updateWorkOrderStatus = async (req, res) => {
     };
 
     if (!allowedTransitions[currentStatus].includes(newStatus)) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: `Cannot change status from ${currentStatus} to ${newStatus}`,
       });
+      return;
     }
 
-    // Require an assigned technician before starting work
+    // Require assigned technician before starting work
     if (newStatus === "in_progress" && !workOrder.assignedTechnician) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "Assign a technician before starting work",
       });
+      return;
     }
 
     // Update completion date
@@ -596,65 +756,73 @@ const updateWorkOrderStatus = async (req, res) => {
       { path: "createdBy", select: "name email" },
     ]);
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       message: "Work order status updated successfully",
       workOrder,
     });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("Update work order status error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Internal server error",
     });
   }
 };
 
+// ============================================
+// DELETE WORK ORDER
+// ============================================
 
-const deleteWorkOrder = async (req, res) => {
+export const deleteWorkOrder = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = req.params.id;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
+    if (typeof id !== "string" || !mongoose.Types.ObjectId.isValid(id)) {
+      res.status(400).json({
         success: false,
         message: "Invalid work order ID",
       });
+      return;
     }
 
     const workOrder = await WorkOrder.findById(id);
 
     if (!workOrder) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "Work order not found",
       });
+      return;
     }
 
     if (workOrder.status === "in_progress") {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "Cannot delete a work order that is in progress",
       });
+      return;
     }
 
     await WorkOrder.findByIdAndDelete(id);
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       message: "Work order deleted successfully",
     });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("Delete work order error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Internal server error",
     });
   }
 };
-
 
 module.exports = {
   createWorkOrder,

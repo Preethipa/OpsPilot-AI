@@ -1,7 +1,29 @@
 
-const mongoose = require("mongoose");
+import mongoose, { Schema, Types } from "mongoose";
 
-const assetSchema = new mongoose.Schema(
+export type AssetStatus =
+  | "active"
+  | "under_maintenance"
+  | "inactive"
+  | "retired";
+
+export interface IAsset {
+  assetName: string;
+  assetCode: string;
+  customer: Types.ObjectId;
+  category: string;
+  manufacturer?: string | undefined;
+  model?: string | undefined;
+  serialNumber?: string | undefined;
+  purchaseDate?: Date | undefined;
+  warrantyExpiry?: Date | undefined;
+  location?: string | undefined;
+  description?: string | undefined;
+  status: AssetStatus;
+  createdBy: Types.ObjectId;
+}
+
+const assetSchema = new Schema<IAsset>(
   {
     assetName: {
       type: String,
@@ -18,7 +40,7 @@ const assetSchema = new mongoose.Schema(
     },
 
     customer: {
-      type: mongoose.Schema.Types.ObjectId,
+      type: Schema.Types.ObjectId,
       ref: "Customer",
       required: [true, "Customer is required"],
     },
@@ -69,7 +91,7 @@ const assetSchema = new mongoose.Schema(
     },
 
     createdBy: {
-      type: mongoose.Schema.Types.ObjectId,
+      type: Schema.Types.ObjectId,
       ref: "User",
       required: true,
     },
@@ -79,6 +101,6 @@ const assetSchema = new mongoose.Schema(
   }
 );
 
-const Asset = mongoose.model("Asset", assetSchema);
+const Asset = mongoose.model<IAsset>("Asset", assetSchema);
 
-module.exports = Asset;
+export default Asset;

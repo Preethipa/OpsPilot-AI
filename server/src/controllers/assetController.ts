@@ -1,9 +1,22 @@
 
-const { z } = require("zod");
-const mongoose = require("mongoose");
+import { z } from "zod";
+import mongoose from "mongoose";
+import type { Request, Response } from "express";
 
-const Asset = require("../models/Asset");
-const Customer = require("../models/Customer");
+import Asset from "../models/Asset";
+import Customer from "../models/Customer";
+
+// Check MongoDB duplicate key error
+const isDuplicateKeyError = (
+  error: unknown
+): error is { code: number } => {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === 11000
+  );
+};
 
 // Asset validation schema
 const assetSchema = z.object({
@@ -30,16 +43,28 @@ const assetSchema = z.object({
 });
 
 // CREATE ASSET
-const createAsset = async (req, res) => {
+export const createAsset = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
     const validation = assetSchema.safeParse(req.body);
 
     if (!validation.success) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "Validation failed",
         errors: validation.error.flatten().fieldErrors,
       });
+      return;
+    }
+
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        message: "Authentication required.",
+      });
+      return;
     }
 
     const {
@@ -60,22 +85,24 @@ const createAsset = async (req, res) => {
     const existingCustomer = await Customer.findById(customer);
 
     if (!existingCustomer) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "Customer not found",
       });
+      return;
     }
 
     // Check duplicate asset code
-    const existingAsset = await Asset.findOne({ //We don't want an asset to reference a customer that doesn't exist.
+    const existingAsset = await Asset.findOne({
       assetCode: assetCode.toUpperCase(),
     });
 
-    if (existingAsset) { //Every asset must have a unique internal code, such as AST-001.
-      return res.status(409).json({
+    if (existingAsset) {
+      res.status(409).json({
         success: false,
         message: "Asset code already exists",
       });
+      return;
     }
 
     // Create asset
@@ -94,28 +121,27 @@ const createAsset = async (req, res) => {
       createdBy: req.user._id,
     });
 
-    //This returns customer details rather than only the MongoDB ObjectId.
     const populatedAsset = await Asset.findById(asset._id)
       .populate("customer", "customerName companyName email phone")
       .populate("createdBy", "name email");
 
-    return res.status(201).json({
+    res.status(201).json({
       success: true,
       message: "Asset created successfully",
       asset: populatedAsset,
     });
-  } catch (error) {
-    // Handle duplicate asset code race condition
-    if (error.code === 11000) {
-      return res.status(409).json({
+  } catch (error: unknown) {
+    if (isDuplicateKeyError(error)) {
+      res.status(409).json({
         success: false,
         message: "Asset code already exists",
       });
+      return;
     }
 
     console.error("Create asset error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Internal server error",
     });
@@ -123,38 +149,48 @@ const createAsset = async (req, res) => {
 };
 
 // GET ALL ASSETS
-const getAssets = async (req, res) => {
+export const getAssets = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
     const assets = await Asset.find()
       .populate("customer", "customerName companyName email phone")
       .populate("createdBy", "name email")
       .sort({ createdAt: -1 });
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       count: assets.length,
       assets,
     });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("Get assets error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Internal server error",
     });
   }
 };
 
-
-const getAssetById = async (req, res) => {
+// GET ASSET BY ID
+export const getAssetById = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = req.params.id;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
+    if (
+      typeof id !== "string" ||
+      !mongoose.Types.ObjectId.isValid(id)
+    ) {
+      res.status(400).json({
         success: false,
         message: "Invalid asset ID",
       });
+      return;
     }
 
     const asset = await Asset.findById(id)
@@ -162,71 +198,83 @@ const getAssetById = async (req, res) => {
       .populate("createdBy", "name email");
 
     if (!asset) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "Asset not found",
       });
+      return;
     }
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       asset,
     });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("Get asset by ID error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Internal server error",
     });
   }
 };
 
-const updateAsset = async (req, res) => {
+// UPDATE ASSET
+export const updateAsset = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = req.params.id;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
+    if (
+      typeof id !== "string" ||
+      !mongoose.Types.ObjectId.isValid(id)
+    ) {
+      res.status(400).json({
         success: false,
         message: "Invalid asset ID",
       });
+      return;
     }
 
     const validation = assetSchema.partial().safeParse(req.body);
 
     if (!validation.success) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "Validation failed",
         errors: validation.error.flatten().fieldErrors,
       });
+      return;
     }
 
     const updateData = validation.data;
 
     if (Object.keys(updateData).length === 0) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "Please provide at least one field to update",
       });
+      return;
     }
 
     // Normalize asset code
     if (updateData.assetCode) {
       updateData.assetCode = updateData.assetCode.toUpperCase();
 
-      // Check whether another asset already uses this code
+      // Exclude the current asset when checking duplicates
       const existingAsset = await Asset.findOne({
         assetCode: updateData.assetCode,
         _id: { $ne: id },
       });
 
       if (existingAsset) {
-        return res.status(409).json({
+        res.status(409).json({
           success: false,
           message: "Asset code already exists",
         });
+        return;
       }
     }
 
@@ -237,10 +285,11 @@ const updateAsset = async (req, res) => {
       );
 
       if (!existingCustomer) {
-        return res.status(404).json({
+        res.status(404).json({
           success: false,
           message: "Customer not found",
         });
+        return;
       }
     }
 
@@ -256,44 +305,53 @@ const updateAsset = async (req, res) => {
       .populate("createdBy", "name email");
 
     if (!asset) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "Asset not found",
       });
+      return;
     }
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       message: "Asset updated successfully",
       asset,
     });
-  } catch (error) {
-    if (error.code === 11000) {
-      return res.status(409).json({
+  } catch (error: unknown) {
+    if (isDuplicateKeyError(error)) {
+      res.status(409).json({
         success: false,
         message: "Asset code already exists",
       });
+      return;
     }
 
     console.error("Update asset error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Internal server error",
     });
   }
 };
 
-
-const updateAssetStatus = async (req, res) => {
+// UPDATE ASSET STATUS
+export const updateAssetStatus = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = req.params.id;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
+    if (
+      typeof id !== "string" ||
+      !mongoose.Types.ObjectId.isValid(id)
+    ) {
+      res.status(400).json({
         success: false,
         message: "Invalid asset ID",
       });
+      return;
     }
 
     const statusSchema = z.object({
@@ -308,11 +366,12 @@ const updateAssetStatus = async (req, res) => {
     const validation = statusSchema.safeParse(req.body);
 
     if (!validation.success) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "Invalid asset status",
         errors: validation.error.flatten().fieldErrors,
       });
+      return;
     }
 
     const asset = await Asset.findByIdAndUpdate(
@@ -322,68 +381,67 @@ const updateAssetStatus = async (req, res) => {
     );
 
     if (!asset) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "Asset not found",
       });
+      return;
     }
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       message: "Asset status updated successfully",
       asset,
     });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("Update asset status error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Internal server error",
     });
   }
 };
 
-
-const deleteAsset = async (req, res) => {
+// DELETE ASSET
+export const deleteAsset = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = req.params.id;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
+    if (
+      typeof id !== "string" ||
+      !mongoose.Types.ObjectId.isValid(id)
+    ) {
+      res.status(400).json({
         success: false,
         message: "Invalid asset ID",
       });
+      return;
     }
 
     const asset = await Asset.findByIdAndDelete(id);
 
     if (!asset) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "Asset not found",
       });
+      return;
     }
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       message: "Asset deleted successfully",
     });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("Delete asset error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Internal server error",
     });
   }
-};
-
-
-module.exports = {
-  createAsset,
-  getAssets,
-  getAssetById,
-  updateAsset,
-  updateAssetStatus,
-  deleteAsset
 };

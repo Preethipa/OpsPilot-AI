@@ -1,7 +1,43 @@
 
-const mongoose = require("mongoose");
+import mongoose, { Schema, Types } from "mongoose";
 
-const workOrderSchema = new mongoose.Schema(
+export type ServiceType =
+  | "installation"
+  | "maintenance"
+  | "repair"
+  | "inspection";
+
+export type WorkOrderPriority =
+  | "low"
+  | "medium"
+  | "high"
+  | "urgent";
+
+export type WorkOrderStatus =
+  | "open"
+  | "assigned"
+  | "in_progress"
+  | "on_hold"
+  | "completed"
+  | "cancelled";
+
+export interface IWorkOrder {
+  workOrderNumber: string;
+  title: string;
+  description?: string | undefined;
+  customer: Types.ObjectId;
+  asset: Types.ObjectId;
+  assignedTechnician: Types.ObjectId | null;
+  serviceType: ServiceType;
+  priority: WorkOrderPriority;
+  status: WorkOrderStatus;
+  scheduledDate?: Date | undefined;
+  dueDate?: Date | undefined;
+  completedAt: Date | null;
+  createdBy: Types.ObjectId;
+}
+
+const workOrderSchema = new Schema<IWorkOrder>(
   {
     workOrderNumber: {
       type: String,
@@ -23,31 +59,26 @@ const workOrderSchema = new mongoose.Schema(
     },
 
     customer: {
-      type: mongoose.Schema.Types.ObjectId,
+      type: Schema.Types.ObjectId,
       ref: "Customer",
       required: [true, "Customer is required"],
     },
 
     asset: {
-      type: mongoose.Schema.Types.ObjectId,
+      type: Schema.Types.ObjectId,
       ref: "Asset",
       required: [true, "Asset is required"],
     },
 
     assignedTechnician: {
-      type: mongoose.Schema.Types.ObjectId,
+      type: Schema.Types.ObjectId,
       ref: "User",
       default: null,
     },
 
     serviceType: {
       type: String,
-      enum: [
-        "installation",
-        "maintenance",
-        "repair",
-        "inspection",
-      ],
+      enum: ["installation", "maintenance", "repair", "inspection"],
       required: [true, "Service type is required"],
     },
 
@@ -84,7 +115,7 @@ const workOrderSchema = new mongoose.Schema(
     },
 
     createdBy: {
-      type: mongoose.Schema.Types.ObjectId,
+      type: Schema.Types.ObjectId,
       ref: "User",
       required: true,
     },
@@ -94,6 +125,9 @@ const workOrderSchema = new mongoose.Schema(
   }
 );
 
-const WorkOrder = mongoose.model("WorkOrder", workOrderSchema);
+const WorkOrder = mongoose.model<IWorkOrder>(
+  "WorkOrder",
+  workOrderSchema
+);
 
-module.exports = WorkOrder;
+export default WorkOrder;

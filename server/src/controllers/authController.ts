@@ -1,63 +1,84 @@
 
-const User = require("../models/User");
-const jwt = require("jsonwebtoken");
-const { z } = require("zod");
+import { Request, Response } from "express";
+import jwt from "jsonwebtoken";
+import type { SignOptions } from "jsonwebtoken";
+import type { StringValue } from "ms";
+import { z } from "zod";
 
-// Registration validation
+import User from "../models/User";
+
+// 1. Registration validation
 const registerSchema = z.object({
   name: z.string().trim().min(2, "Name must contain at least 2 characters"),
   email: z.string().trim().email("Enter a valid email"),
   password: z.string().min(8, "Password must contain at least 8 characters"),
 });
 
-// Generate JWT token
-const generateToken = (userId) => {
+// 2. Login validation
+const loginSchema = z.object({
+  email: z.string().trim().email("Enter a valid email"),
+  password: z.string().min(1, "Password is required"),
+});
+
+// 3. Generate JWT token
+const generateToken = (userId: string): string => {
+  const jwtSecret = process.env.JWT_SECRET;
+
+  if (!jwtSecret) {
+    throw new Error("JWT_SECRET is not configured");
+  }
+
+  const expiresIn = (
+    process.env.JWT_EXPIRES_IN || "1d"
+  ) as StringValue;
+
   return jwt.sign(
     { userId },
-    process.env.JWT_SECRET,
-    { expiresIn: process.env.JWT_EXPIRES_IN || "1d" }
+    jwtSecret,
+    { expiresIn }
   );
 };
 
-// Register user
-const registerUser = async (req, res) => {
+// 4. Register user
+export const registerUser = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
-    // 1. Validate request body
     const validation = registerSchema.safeParse(req.body);
 
     if (!validation.success) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "Validation failed",
         errors: validation.error.flatten().fieldErrors,
       });
+      return;
     }
 
     const { name, email, password } = validation.data;
 
-    // 2. Check existing user
+    // Check existing user
     const existingUser = await User.findOne({ email });
 
     if (existingUser) {
-      return res.status(409).json({
+      res.status(409).json({
         success: false,
         message: "Email already registered",
       });
+      return;
     }
 
-    // 3. Create new user
-    // Public registration always creates a technician account.
+    // Public registration always creates a technician account
     const user = await User.create({
       name,
       email,
       password,
     });
 
-    // 4. Generate token
     const token = generateToken(user._id.toString());
 
-    // 5. Send response
-    return res.status(201).json({
+    res.status(201).json({
       success: true,
       message: "User registered successfully",
       token,
@@ -68,71 +89,67 @@ const registerUser = async (req, res) => {
         role: user.role,
       },
     });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("Registration error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Internal server error",
     });
   }
 };
 
-
-const loginSchema = z.object({
-  email: z.string().trim().email("Enter a valid email"),
-  password: z.string().min(1, "Password is required"),
-});
-
-// Login user
-const loginUser = async (req, res) => {
+// 5. Login user
+export const loginUser = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
-    // 1. Validate request
     const validation = loginSchema.safeParse(req.body);
 
     if (!validation.success) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "Validation failed",
         errors: validation.error.flatten().fieldErrors,
       });
+      return;
     }
 
     const { email, password } = validation.data;
 
-    // 2. Find user and explicitly include password
-    const user = await User.findOne({ email }).select("+password"); // In User - defined the password as string
+    // Explicitly include password because schema uses select: false
+    const user = await User.findOne({ email }).select("+password");
 
     if (!user) {
-      return res.status(401).json({
+      res.status(401).json({
         success: false,
         message: "Invalid email or password",
       });
+      return;
     }
 
-    // 3. Check account status
     if (!user.isActive) {
-      return res.status(403).json({
+      res.status(403).json({
         success: false,
         message: "Your account is inactive. Contact the administrator.",
       });
+      return;
     }
 
-    // 4. Compare entered password with hashed password
     const isPasswordValid = await user.comparePassword(password);
 
     if (!isPasswordValid) {
-      return res.status(401).json({
+      res.status(401).json({
         success: false,
         message: "Invalid email or password",
       });
+      return;
     }
 
-    // 5. Generate JWT
     const token = generateToken(user._id.toString());
 
-    // 6. Return response
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       message: "Login successful",
       token,
@@ -143,19 +160,30 @@ const loginUser = async (req, res) => {
         role: user.role,
       },
     });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("Login error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Internal server error",
     });
   }
 };
 
+// 6. Get logged-in user profile
+export const getMe = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
+  if (!req.user) {
+    res.status(401).json({
+      success: false,
+      message: "Authentication required.",
+    });
+    return;
+  }
 
-const getMe = async (req, res) => {
-  return res.status(200).json({
+  res.status(200).json({
     success: true,
     message: "Profile fetched successfully",
     user: {
@@ -166,9 +194,4 @@ const getMe = async (req, res) => {
       isActive: req.user.isActive,
     },
   });
-};
-
-
-module.exports = {
-  registerUser, loginUser, getMe
 };

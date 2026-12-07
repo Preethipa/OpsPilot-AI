@@ -1,7 +1,8 @@
 
-const { z } = require("zod");
-const mongoose = require("mongoose");
-const Customer = require("../models/Customer");
+import { z } from "zod";
+import mongoose from "mongoose";
+import type { Request, Response } from "express";
+import Customer from "../models/Customer";
 
 // Validation schema
 const customerSchema = z.object({
@@ -12,7 +13,12 @@ const customerSchema = z.object({
 
   companyName: z.string().trim().optional(),
 
-  email: z.string().trim().email("Invalid email address").optional().or(z.literal("")),
+  email: z
+    .string()
+    .trim()
+    .email("Invalid email address")
+    .optional()
+    .or(z.literal("")),
 
   phone: z.string().trim().optional(),
 
@@ -30,32 +36,44 @@ const customerSchema = z.object({
 });
 
 // CREATE CUSTOMER
-const createCustomer = async (req, res) => {
+export const createCustomer = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
     const validation = customerSchema.safeParse(req.body);
 
     if (!validation.success) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "Validation failed",
         errors: validation.error.flatten().fieldErrors,
       });
+      return;
+    }
+
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        message: "Authentication required.",
+      });
+      return;
     }
 
     const customer = await Customer.create({
       ...validation.data,
-      createdBy: req.user._id, //Your protect middleware verifies the JWT and attaches the logged-in user to req.user. We use that user's ID to track who created the customer.
+      createdBy: req.user._id,
     });
 
-    return res.status(201).json({
+    res.status(201).json({
       success: true,
       message: "Customer created successfully",
       customer,
     });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("Create customer error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Internal server error",
     });
@@ -63,137 +81,154 @@ const createCustomer = async (req, res) => {
 };
 
 // GET ALL CUSTOMERS
-const getCustomers = async (req, res) => {
+export const getCustomers = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
     const customers = await Customer.find()
-      .populate("createdBy", "name email") //Instead of returning only the creator's MongoDB ID, it returns their name and email.
+      .populate("createdBy", "name email")
       .sort({ createdAt: -1 });
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       count: customers.length,
       customers,
     });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("Get customers error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Internal server error",
     });
   }
 };
 
-
-const getCustomerById = async (req, res) => {
+// GET CUSTOMER BY ID
+export const getCustomerById = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = req.params.id;
 
-    // Validate MongoDB ObjectId
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
+    if (!id || typeof id !== "string" || !mongoose.Types.ObjectId.isValid(id)) {
+      res.status(400).json({
         success: false,
         message: "Invalid customer ID",
       });
+      return;
     }
 
     const customer = await Customer.findById(id)
       .populate("createdBy", "name email");
-console.log('customer',customer);
 
     if (!customer) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "Customer not found",
       });
+      return;
     }
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       customer,
     });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("Get customer by ID error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Internal server error",
     });
   }
 };
 
-
-const updateCustomer = async (req, res) => {
+// UPDATE CUSTOMER
+export const updateCustomer = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = req.params.id;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
+    if (!id || typeof id !== "string" || !mongoose.Types.ObjectId.isValid(id)) {
+      res.status(400).json({
         success: false,
         message: "Invalid customer ID",
       });
+      return;
     }
 
-    const updateSchema = customerSchema.partial(); //makes every field optional for updates.
+    const updateSchema = customerSchema.partial();
 
     const validation = updateSchema.safeParse(req.body);
 
     if (!validation.success) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "Validation failed",
         errors: validation.error.flatten().fieldErrors,
       });
+      return;
     }
 
     if (Object.keys(validation.data).length === 0) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "Please provide at least one field to update",
       });
+      return;
     }
 
     const customer = await Customer.findByIdAndUpdate(
       id,
-      { $set: validation.data }, //updates only the fields provided.
+      { $set: validation.data },
       {
-        new: true, //returns the updated document.
-        runValidators: true, //ensures Mongoose schema rules are applied.
+        new: true,
+        runValidators: true,
       }
     ).populate("createdBy", "name email");
 
     if (!customer) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "Customer not found",
       });
+      return;
     }
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       message: "Customer updated successfully",
       customer,
     });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("Update customer error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Internal server error",
     });
   }
 };
 
-
-const updateCustomerStatus = async (req, res) => {
+// UPDATE CUSTOMER STATUS
+export const updateCustomerStatus = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = req.params.id;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
+    if (!id || typeof id !== "string" || !mongoose.Types.ObjectId.isValid(id)) {
+      res.status(400).json({
         success: false,
         message: "Invalid customer ID",
       });
+      return;
     }
 
     const statusSchema = z.object({
@@ -203,10 +238,11 @@ const updateCustomerStatus = async (req, res) => {
     const validation = statusSchema.safeParse(req.body);
 
     if (!validation.success) {
-      return res.status(400).json({
+      res.status(400).json({
         success: false,
         message: "Please provide a valid isActive value",
       });
+      return;
     }
 
     const customer = await Customer.findByIdAndUpdate(
@@ -216,68 +252,64 @@ const updateCustomerStatus = async (req, res) => {
     );
 
     if (!customer) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "Customer not found",
       });
+      return;
     }
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       message: `Customer ${customer.isActive ? "activated" : "deactivated"} successfully`,
       customer,
     });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("Update customer status error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Internal server error",
     });
   }
 };
 
-
-const deleteCustomer = async (req, res) => {
+// DELETE CUSTOMER
+export const deleteCustomer = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = req.params.id;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
+    if (!id || typeof id !== "string" || !mongoose.Types.ObjectId.isValid(id)) {
+      res.status(400).json({
         success: false,
         message: "Invalid customer ID",
       });
+      return;
     }
 
     const customer = await Customer.findByIdAndDelete(id);
 
     if (!customer) {
-      return res.status(404).json({
+      res.status(404).json({
         success: false,
         message: "Customer not found",
       });
+      return;
     }
 
-    return res.status(200).json({
+    res.status(200).json({
       success: true,
       message: "Customer deleted successfully",
     });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("Delete customer error:", error);
 
-    return res.status(500).json({
+    res.status(500).json({
       success: false,
       message: "Internal server error",
     });
   }
-};
-
-
-module.exports = {
-  createCustomer,
-  getCustomers,
-  getCustomerById,
-  updateCustomer,
-  updateCustomerStatus,
-  deleteCustomer,
 };
