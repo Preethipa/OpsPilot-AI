@@ -35,6 +35,8 @@ export interface IWorkOrder {
   dueDate?: Date | undefined;
   completedAt: Date | null;
   createdBy: Types.ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 const workOrderSchema = new Schema<IWorkOrder>(

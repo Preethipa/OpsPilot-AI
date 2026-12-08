@@ -6,6 +6,7 @@ import {
   assignTechnician,
   updateWorkOrderStatus,
   deleteWorkOrder,
+  getWorkOrderActivities,
 } from "../controllers/workOrderController";
 import express from "express";
 import { protect, authorize } from "../middleware/authMiddleware";
@@ -17,6 +18,8 @@ router.post("/", protect, authorize("admin", "manager"), createWorkOrder);
 
 // Get all work orders
 router.get("/", protect, getWorkOrders);
+
+router.get("/:id/activities", protect, getWorkOrderActivities);
 
 // Get work order by ID
 router.get("/:id", protect, getWorkOrderById);
