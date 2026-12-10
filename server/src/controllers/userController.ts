@@ -40,6 +40,34 @@ export const getUsers = async (
   }
 };
 
+
+// GET /api/users/technicians
+export const getTechnicians = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
+  try {
+    const technicians = await User.find({
+      role: "technician",
+    })
+      .select("-password")
+      .sort({ createdAt: -1 });
+
+    res.status(200).json({
+      success: true,
+      count: technicians.length,
+      users: technicians,
+    });
+  } catch (error: unknown) {
+    console.error("Get technicians error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch technicians.",
+    });
+  }
+};
+
 // GET /api/users/:id
 export const getUserById = async (
   req: Request,
@@ -358,3 +386,4 @@ export const deleteUser = async (
     });
   }
 };
+

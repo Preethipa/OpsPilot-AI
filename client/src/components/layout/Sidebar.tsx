@@ -18,6 +18,7 @@ import {
     BarChartRounded,
     SettingsRounded,
     AutoAwesomeRounded,
+    AssignmentOutlined
 } from "@mui/icons-material";
 import { useLocation, useNavigate } from "react-router-dom";
 import type { UserRole } from "../../types/auth.types";
@@ -86,7 +87,8 @@ const navigationByRole: Record<UserRole, NavigationItem[]> = {
         {
             label: "Work Orders",
             icon: <AssignmentRounded />,
-            enabled: false,
+            path: "/manager/work-orders",
+            enabled: true,
         },
         {
             label: "Assets",
@@ -113,8 +115,9 @@ const navigationByRole: Record<UserRole, NavigationItem[]> = {
         },
         {
             label: "My Work Orders",
-            icon: <AssignmentRounded />,
-            enabled: false,
+            path: "/technician/work-orders",
+            icon: <AssignmentOutlined />,
+            enabled: true
         },
     ],
 };

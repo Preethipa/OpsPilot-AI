@@ -16,35 +16,11 @@ import {
 import type { RecentWorkOrder } from "../../types/dashboard.types";
 import PriorityLabel from "../common/PriorityLabel";
 import StatusChip from "../common/StatusChip";
+import "../../styles/dashboardStyles.css";
 
 interface RecentWorkOrdersProps {
     data: RecentWorkOrder[];
 }
-
-const statusStyles: Record<
-    RecentWorkOrder["status"],
-    {
-        label: string;
-        color: "default" | "info" | "warning" | "success" | "error";
-    }
-> = {
-    open: { label: "Open", color: "info" },
-    assigned: { label: "Assigned", color: "info" },
-    in_progress: { label: "In Progress", color: "warning" },
-    on_hold: { label: "On Hold", color: "warning" },
-    completed: { label: "Completed", color: "success" },
-    cancelled: { label: "Cancelled", color: "error" },
-};
-
-const priorityColors: Record<
-    RecentWorkOrder["priority"],
-    "default" | "info" | "warning" | "error"
-> = {
-    low: "info",
-    medium: "default",
-    high: "warning",
-    urgent: "error",
-};
 
 function RecentWorkOrders({ data }: RecentWorkOrdersProps) {
     const formatDate = (date: string) =>
@@ -142,7 +118,7 @@ function RecentWorkOrders({ data }: RecentWorkOrdersProps) {
                     </Typography>
                 </Box>
             ) : (
-                <TableContainer sx={{ overflowX: "auto" }}>
+                <TableContainer className="recent-work-orders-table">
                     <Table
                         size="small"
                         sx={{

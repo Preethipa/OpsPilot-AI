@@ -7,6 +7,7 @@ import {
   changeUserRole,
   updateUserStatus,
   deleteUser,
+  getTechnicians,
 } from "../controllers/userController";
 
 import {
@@ -17,6 +18,12 @@ import {
 const router = express.Router();
 
 router.get("/", protect, authorize("admin"), getUsers);
+router.get(
+  "/technicians",
+  protect,
+  authorize("admin", "manager"),
+  getTechnicians
+);
 router.get("/:id", protect, authorize("admin"), getUserById);
 router.put("/:id", protect, authorize("admin"), updateUser);
 router.patch("/:id/role", protect, authorize("admin"), changeUserRole);

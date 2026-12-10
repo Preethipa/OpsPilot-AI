@@ -22,6 +22,7 @@ import {
     TableHead,
     TableRow,
     TextField,
+    Tooltip,
     Typography,
 } from "@mui/material";
 
@@ -33,67 +34,32 @@ import {
     PendingActionsRounded,
     AutorenewRounded,
     CheckCircleOutlineRounded,
-    VisibilityOutlined
+    VisibilityOutlined,
+    EditOutlined,
+    AddOutlined
 } from "@mui/icons-material";
-
+import { useMediaQuery, useTheme } from "@mui/material";
 import workOrderService from "../../services/workOrderService";
 import DashboardLayout from "../../layouts/DashboardLayout";
 import StatCard from "../../components/dashboard/StatCard";
 
-import type {
-    WorkOrder,
-    WorkOrderPriority,
-    WorkOrderStatus,
-} from "../../types/workOrder.types";
-
+import WorkOrderFormDialog from "../../components/workOrders/WorkOrderFormDialog";
 import PriorityLabel from "../../components/common/PriorityLabel";
 import StatusChip from "../../components/common/StatusChip";
 import WorkOrderDetailsDrawer from "../../components/workOrders/WorkOrderDetailsDrawer";
 
-// STATUS STYLES
-const statusStyles: Record<
-    WorkOrderStatus,
-    { label: string; color: string; background: string }
-> = {
-    open: {
-        label: "Open",
-        color: "#D97706",
-        background: "#FFF7E6",
-    },
-    assigned: {
-        label: "Assigned",
-        color: "#2563EB",
-        background: "#EFF6FF",
-    },
-    in_progress: {
-        label: "In Progress",
-        color: "#7C3AED",
-        background: "#F3EFFF",
-    },
-    on_hold: {
-        label: "On Hold",
-        color: "#B45309",
-        background: "#FFF7ED",
-    },
-    completed: {
-        label: "Completed",
-        color: "#059669",
-        background: "#ECFDF5",
-    },
-    cancelled: {
-        label: "Cancelled",
-        color: "#DC2626",
-        background: "#FEF2F2",
-    },
-};
-
-// PRIORITY STYLES
-const priorityStyles: Record<WorkOrderPriority, { color: string }> = {
-    low: { color: "#64748B" },
-    medium: { color: "#2563EB" },
-    high: { color: "#D97706" },
-    urgent: { color: "#DC2626" },
-};
+import {
+    canEditWorkOrder,
+    canDeleteWorkOrder,
+    getEditDisabledReason,
+    getDeleteDisabledReason,
+} from "../../utils/workOrderPermissions";
+import { useSelector } from "react-redux";
+import type { RootState } from "../../store/store";
+import type { WorkOrder } from "../../types/workOrder.types";
+import "react-confirm-alert/src/react-confirm-alert.css";
+import { showConfirmDialog } from "../../utils/confirmDialog";
+import { toast } from "react-toastify";
 
 // TABLE CELL STYLE
 const compactCell = {
@@ -171,10 +137,14 @@ function formatDate(date?: string): string {
 }
 
 function WorkOrders() {
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
     const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
     const [loading, setLoading] = useState(true);
-    const [deletingId, setDeletingId] = useState<string | null>(null);
     const [error, setError] = useState("");
+    const currentUser = useSelector(
+        (state: RootState) => state.auth.user
+    );
 
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("all");
@@ -182,6 +152,11 @@ function WorkOrders() {
 
     const [detailsDrawerOpen, setDetailsDrawerOpen] = useState(false);
     const [selectedWorkOrderId, setSelectedWorkOrderId] = useState<string | null>(null);
+
+    const [formDialogOpen, setFormDialogOpen] = useState(false);
+    const [selectedFormWorkOrderId, setSelectedFormWorkOrderId] =
+        useState<string | null>(null);
+const [deletingWorkOrderId, setDeletingWorkOrderId] = useState<string | null>(null);
 
     const handleViewWorkOrder = (id: string) => {
         setSelectedWorkOrderId(id);
@@ -191,6 +166,26 @@ function WorkOrders() {
     const handleCloseDetailsDrawer = () => {
         setDetailsDrawerOpen(false);
         setSelectedWorkOrderId(null);
+    };
+
+    const handleCreateWorkOrder = () => {
+        setSelectedFormWorkOrderId(null);
+        setFormDialogOpen(true);
+    };
+
+    const handleEditWorkOrder = (id: string) => {
+        setSelectedFormWorkOrderId(id);
+        setFormDialogOpen(true);
+    };
+
+    const handleCloseFormDialog = () => {
+        setFormDialogOpen(false);
+        setSelectedFormWorkOrderId(null);
+    };
+
+    const handleFormSuccess = (message: string) => {
+        fetchWorkOrders(); // Keep your existing refresh function here
+        toast.success(message);
     };
 
     // FETCH WORK ORDERS
@@ -250,28 +245,45 @@ function WorkOrders() {
     }, [workOrders, search, statusFilter, priorityFilter]);
 
     // DELETE WORK ORDER
-    const handleDelete = async (order: WorkOrder) => {
-        const confirmed = window.confirm(
-            `Are you sure you want to delete ${order.workOrderNumber}?`
-        );
 
-        if (!confirmed) return;
+    const handleDelete = (order: WorkOrder) => {
+        showConfirmDialog({
+            title: "Delete Work Order?",
 
-        try {
-            setDeletingId(order._id);
-            setError("");
+            message: `Are you sure you want to delete ${order.workOrderNumber}? This action cannot be undone.`,
 
-            await workOrderService.deleteWorkOrder(order._id);
+            confirmText: "Yes, Delete",
 
-            setWorkOrders((previous) =>
-                previous.filter((item) => item._id !== order._id)
-            );
-        } catch (err) {
-            setError(getErrorMessage(err));
-        } finally {
-            setDeletingId(null);
-        }
+            confirmColor: "#dc2626",
+
+            onConfirm: async () => {
+                  if (deletingWorkOrderId) return;
+                try {
+                    setError("");
+                     setDeletingWorkOrderId(order._id);
+
+                    await workOrderService.deleteWorkOrder(order._id);
+
+                    setWorkOrders((previous) =>
+                        previous.filter((item) => item._id !== order._id)
+                    );
+                    toast.success(
+                        "Work order deleted successfully."
+                    );
+                } catch (err) {
+                    setError(getErrorMessage(err));
+                    toast.error(
+                        err instanceof Error
+                            ? err.message
+                            : "Failed to delete work order."
+                    );
+                }
+            },
+        });
+
     };
+
+
 
     // RESET FILTERS
     const handleReset = () => {
@@ -289,7 +301,8 @@ function WorkOrders() {
                 <Box
                     sx={{
                         display: "flex",
-                        alignItems: "center",
+                        alignItems: { xs: "flex-start", sm: "center" },
+                        justifyContent: "space-between",
                         gap: 1.5,
                         position: "relative",
                         overflow: "hidden",
@@ -313,7 +326,7 @@ function WorkOrders() {
                         <AssignmentRounded sx={{ fontSize: 19, color: "#0B73DB" }} />
                     </Box>
 
-                    <Box sx={{ position: "relative", zIndex: 1, minWidth: 0 }}>
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
                         <Typography
                             sx={{
                                 fontSize: { xs: 16, md: 19 },
@@ -335,7 +348,54 @@ function WorkOrders() {
                         >
                             Admin Workspace · Manage and track your service operations
                         </Typography>
+
+                        {/* XS: Button below subtitle */}
+                        <Box
+                            sx={{
+                                display: { xs: "block", sm: "none" },
+                                mt: isMobile ? 0 : 1.2,
+                            }}
+                        >
+                            <Button
+                                variant="contained"
+                                startIcon={<AddOutlined />}
+                                onClick={handleCreateWorkOrder}
+                                sx={{
+                                    bgcolor: "#4F46E5",
+                                    textTransform: "none",
+                                    fontWeight: 600,
+                                    borderRadius: 2,
+                                    px: 2,
+                                    "&:hover": {
+                                        bgcolor: "#4338CA",
+                                    },
+                                }}
+                            >
+                                Create Work Order
+                            </Button>
+                        </Box>
                     </Box>
+
+                    {/* SM and above: Right corner button */}
+                    <Button
+                        variant="contained"
+                        startIcon={<AddOutlined />}
+                        onClick={handleCreateWorkOrder}
+                        sx={{
+                            display: { xs: "none", sm: "inline-flex" },
+                            flexShrink: 0,
+                            bgcolor: "#4F46E5",
+                            textTransform: "none",
+                            fontWeight: 600,
+                            borderRadius: 2,
+                            px: 2,
+                            "&:hover": {
+                                bgcolor: "#4338CA",
+                            },
+                        }}
+                    >
+                        Create Work Order
+                    </Button>
                 </Box>
 
                 {/* STATISTICS */}
@@ -742,47 +802,104 @@ function WorkOrders() {
                                             </TableCell>
 
                                             {/* ACTION */}
-                                            {/* ACTION */}
-                                            <TableCell align="center" sx={compactCell}>
-                                                {/* VIEW DETAILS */}
-                                                <IconButton
-                                                    size="small"
-                                                    color="primary"
-                                                    onClick={() => handleViewWorkOrder(order._id)}
-                                                    title="View work order details"
-                                                >
-                                                    <VisibilityOutlined sx={{ fontSize: 18 }} />
-                                                </IconButton>
+                                            <TableCell align="right">
+                                                {(() => {
+                                                    const canEdit = currentUser
+                                                        ? canEditWorkOrder(currentUser.role, order.status)
+                                                        : false;
 
-                                                {/* DELETE */}
-                                                <IconButton
-                                                    size="small"
-                                                    color="error"
-                                                    disabled={deletingId === order._id}
-                                                    onClick={() => void handleDelete(order)}
-                                                    title="Delete work order"
-                                                >
-                                                    {deletingId === order._id ? (
-                                                        <CircularProgress size={15} />
-                                                    ) : (
-                                                        <DeleteOutlineRounded sx={{ fontSize: 18 }} />
-                                                    )}
-                                                </IconButton>
-                                            </TableCell> <TableCell align="center" sx={compactCell}>
-                                                <IconButton
-                                                    size="small"
-                                                    color="error"
-                                                    disabled={deletingId === order._id}
-                                                    onClick={() => void handleDelete(order)}
-                                                    title="Delete work order"
-                                                >
-                                                    {deletingId === order._id ? (
-                                                        <CircularProgress size={15} />
-                                                    ) : (
-                                                        <DeleteOutlineRounded sx={{ fontSize: 18 }} />
-                                                    )}
-                                                </IconButton>
+                                                    const canDelete = currentUser
+                                                        ? canDeleteWorkOrder(currentUser.role, order.status)
+                                                        : false;
+
+                                                    return (
+                                                        <Stack
+                                                            direction="row"
+                                                            spacing={0.5}
+                                                            sx={{
+                                                                justifyContent: "flex-end",
+                                                                alignItems: "center", flexWrap: "nowrap"
+                                                            }}
+                                                        >
+                                                            {/* View */}
+                                                            <IconButton
+                                                                size="small"
+                                                                color="primary"
+                                                                onClick={() => handleViewWorkOrder(order._id)}
+                                                                title="View work order details"
+                                                            >
+                                                                <VisibilityOutlined sx={{ fontSize: 18 }} />
+                                                            </IconButton>
+
+                                                            {/* Edit */}
+                                                            <Tooltip
+                                                                title={
+                                                                    canEdit
+                                                                        ? "Edit Work Order"
+                                                                        : currentUser
+                                                                            ? getEditDisabledReason(currentUser.role, order.status)
+                                                                            : "Unable to determine user permissions"
+                                                                }
+                                                            >
+                                                                <span>
+                                                                    <IconButton
+                                                                        size="small"
+                                                                        disabled={!canEdit}
+                                                                        onClick={() => handleEditWorkOrder(order._id)}
+                                                                        sx={{
+                                                                            color: "#64748b",
+                                                                            "&:hover": {
+                                                                                color: "#2563eb",
+                                                                                backgroundColor: "#eff6ff",
+                                                                            },
+                                                                            "&.Mui-disabled": {
+                                                                                color: "#cbd5e1",
+                                                                            },
+                                                                        }}
+                                                                    >
+                                                                        <EditOutlined fontSize="small" />
+                                                                    </IconButton>
+                                                                </span>
+                                                            </Tooltip>
+
+                                                            {/* Delete */}
+                                                            <Tooltip
+                                                                title={
+                                                                    canDelete
+                                                                        ? "Delete Work Order"
+                                                                        : currentUser
+                                                                            ? getDeleteDisabledReason(currentUser.role, order.status)
+                                                                            : "Unable to determine user permissions"
+                                                                }
+                                                            >
+                                                                <span>
+                                                                    <IconButton
+                                                                        size="small"
+                                                                        disabled={!canDelete || Boolean(deletingWorkOrderId)}
+                                                                        onClick={() => handleDelete(order)}
+                                                                        sx={{
+                                                                            color: "#dc2626",
+                                                                            "&:hover": {
+                                                                                backgroundColor: "#fef2f2",
+                                                                            },
+                                                                            "&.Mui-disabled": {
+                                                                                color: "#cbd5e1",
+                                                                            },
+                                                                        }}
+                                                                    >
+                                                                          {deletingWorkOrderId === order._id ? (
+    <CircularProgress size={16} />
+  ) : (
+    <DeleteOutlineRounded fontSize="small" />
+  )}
+                                                                    </IconButton>
+                                                                </span>
+                                                            </Tooltip>
+                                                        </Stack>
+                                                    );
+                                                })()}
                                             </TableCell>
+
                                         </TableRow>
                                     ))}
                                 </TableBody>
@@ -796,6 +913,13 @@ function WorkOrders() {
                 open={detailsDrawerOpen}
                 workOrderId={selectedWorkOrderId}
                 onClose={handleCloseDetailsDrawer}
+            />
+
+            <WorkOrderFormDialog
+                open={formDialogOpen}
+                workOrderId={selectedFormWorkOrderId}
+                onClose={handleCloseFormDialog}
+                onSuccess={handleFormSuccess}
             />
         </DashboardLayout>
     );
