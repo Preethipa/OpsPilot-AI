@@ -13,20 +13,18 @@ interface DashboardLayoutProps {
 
 function DashboardLayout({ children }: DashboardLayoutProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
-
   const user = useAppSelector((state) => state.auth.user);
 
   if (!user) {
     return null;
   }
 
-  console.log("Logged-in user:", user);
-console.log("Logged-in role:", user?.role);
   return (
     <Box
       sx={{
         display: "flex",
-        minHeight: "100vh",
+        height: "100vh",
+        overflow: "hidden",
         bgcolor: "#F5F7FC",
       }}
     >
@@ -40,8 +38,10 @@ console.log("Logged-in role:", user?.role);
         sx={{
           flex: 1,
           minWidth: 0,
+          minHeight: 0,
           display: "flex",
           flexDirection: "column",
+          overflow: "hidden",
         }}
       >
         <Topbar onMenuClick={() => setMobileOpen(true)} />
@@ -53,15 +53,22 @@ console.log("Logged-in role:", user?.role);
           style={{
             flex: 1,
             minWidth: 0,
+            minHeight: 0,
+            display: "flex",
+            flexDirection: "column",
+            overflow: "hidden",
           }}
         >
           <Box
             component="main"
             sx={{
-              p:2,
+              flex: 1,
+              minWidth: 0,
+              minHeight: 0,
+              p: 2,
               width: "100%",
-              maxWidth: 1600,
-              mx: "auto",
+              overflowY: "auto",
+              overflowX: "hidden",
             }}
           >
             {children}

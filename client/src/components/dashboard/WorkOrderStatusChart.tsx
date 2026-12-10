@@ -8,10 +8,10 @@ import {
   Tooltip,
 } from "recharts";
 
-import type { WorkOrderStatus } from "../../types/dashboard.types";
+import type { WorkOrderStatusSummary } from "../../types/workOrder.types";
 
 interface WorkOrderStatusChartProps {
-  status: WorkOrderStatus;
+  status: WorkOrderStatusSummary;
 }
 
 function WorkOrderStatusChart({
@@ -22,9 +22,11 @@ function WorkOrderStatusChart({
     { name: "Assigned", value: status.assigned, color: "#4285F4" },
     { name: "In Progress", value: status.inProgress, color: "#7567F5" },
     { name: "Completed", value: status.completed, color: "#20B486" },
+    { name: "On Hold", value: status.onHold ?? 0, color: "#B45309" },
+{ name: "Cancelled", value: status.cancelled ?? 0, color: "#EF4444" },
   ];
 
-  const total = statusData.reduce((sum, item) => sum + item.value, 0);
+const total = statusData.reduce((sum, item) => sum + item.value, 0);
 
   return (
     <Box
@@ -48,59 +50,65 @@ function WorkOrderStatusChart({
       </Typography>
 
       <Box
-        sx={{
-          width: "100%",
-          height: 115,
-          position: "relative",
-          mt: 0.3,
-        }}
-      >
+      sx={{
+        display: "flex",
+        flexDirection: { xs: "column", sm: "row" },
+        alignItems: "center",
+      gap: { xs: 1.5, sm: 2 },
+        width: "100%",
+      }}
+    >
+      {/* Left: Donut Chart */}
+      <Box sx={{ width: { xs: "100%", sm: "60%" }, height: 155 }}>
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie
               data={statusData}
               dataKey="value"
               nameKey="name"
-              innerRadius={34}
-              outerRadius={49}
-              paddingAngle={3}
+              cx="50%"
+              cy="50%"
+              innerRadius={43}
+              outerRadius={60}
+              paddingAngle={2}
               stroke="none"
             >
-              {statusData.map((item) => (
-                <Cell key={item.name} fill={item.color} />
+              {statusData.map((entry) => (
+                <Cell key={entry.name} fill={entry.color} />
               ))}
             </Pie>
+
             <Tooltip />
+            <text
+              x="50%"
+              y="47%"
+              textAnchor="middle"
+              dominantBaseline="middle"
+              style={{ fontSize: 22, fontWeight: 700, fill: "#1E293B" }}
+            >
+              {total}
+            </text>
+            <text
+              x="50%"
+              y="59%"
+              textAnchor="middle"
+              dominantBaseline="middle"
+              style={{ fontSize: 10, fill: "#64748B" }}
+            >
+              Total Orders
+            </text>
           </PieChart>
         </ResponsiveContainer>
-
-        <Box
-          sx={{
-            position: "absolute",
-            inset: 0,
-            display: "flex",
-            flexDirection: "column",
-            justifyContent: "center",
-            alignItems: "center",
-            pointerEvents: "none",
-          }}
-        >
-          <Typography sx={{ fontSize: 19, fontWeight: 800, color: "#18233D" }}>
-            {total}
-          </Typography>
-          <Typography sx={{ fontSize: 8, color: "#929CAF" }}>
-            Total orders
-          </Typography>
-        </Box>
       </Box>
 
+      {/* Right: Status Counts */}
       <Box
         sx={{
-          display: "grid",
-          gridTemplateColumns: "1fr 1fr",
-          columnGap: 1,
-          rowGap: 0.7,
-          mt: 0.3,
+          flex: 1,
+          width: "100%",
+          display: "flex",
+          flexDirection: "column",
+          gap: 1,
         }}
       >
         {statusData.map((item) => (
@@ -109,40 +117,34 @@ function WorkOrderStatusChart({
             sx={{
               display: "flex",
               alignItems: "center",
-              gap: 0.6,
-              minWidth: 0,
+              justifyContent: "space-between",
+              gap: 1,
             }}
           >
-            <Box
-              sx={{
-                width: 7,
-                height: 7,
-                flexShrink: 0,
-                borderRadius: "50%",
-                bgcolor: item.color,
-              }}
-            />
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+              <Box
+                sx={{
+                  width: 7,
+                  height: 7,
+                  borderRadius: "50%",
+                  bgcolor: item.color,
+                  flexShrink: 0,
+                }}
+              />
+              <Typography sx={{ fontSize: 11, color: "#475569" }}>
+                {item.name}
+              </Typography>
+            </Box>
 
             <Typography
-              noWrap
-              sx={{ fontSize: 9, color: "#7C879D" }}
-            >
-              {item.name}
-            </Typography>
-
-            <Typography
-              sx={{
-                fontSize: 9,
-                fontWeight: 700,
-                ml: "auto",
-                color: "#18233D",
-              }}
+              sx={{ fontSize: 11, fontWeight: 600, color: "#1E293B" }}
             >
               {item.value}
             </Typography>
           </Box>
         ))}
       </Box>
+    </Box>
     </Box>
   );
 }

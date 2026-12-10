@@ -11,18 +11,21 @@ import {
     TableHead,
     TableRow,
     Typography,
+    Button,
 } from "@mui/material";
 
 import type { RecentWorkOrder } from "../../types/dashboard.types";
 import PriorityLabel from "../common/PriorityLabel";
 import StatusChip from "../common/StatusChip";
-import "../../styles/dashboardStyles.css";
+import { useNavigate } from "react-router-dom";
 
 interface RecentWorkOrdersProps {
     data: RecentWorkOrder[];
+    viewAllPath?: string;
 }
 
-function RecentWorkOrders({ data }: RecentWorkOrdersProps) {
+function RecentWorkOrders({ data, viewAllPath }: RecentWorkOrdersProps) {
+    const navigate = useNavigate();
     const formatDate = (date: string) =>
         new Date(date).toLocaleDateString("en-IN", {
             day: "2-digit",
@@ -51,23 +54,28 @@ function RecentWorkOrders({ data }: RecentWorkOrdersProps) {
             }}
         >
             <Stack
-
                 sx={{
-                    direction: "row",
+                    flexDirection: "row",
                     justifyContent: "space-between",
-                    mb: 0.8
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: 1,
+                    mb: 0.8,
+                    width: "100%",
                 }}
             >
 
                 <Box
                     sx={{
                         display: "flex",
+                        alignItems: "center",
                         justifyContent: "space-between",
                         gap: 2,
+                        width: "100%",
                     }}
                 >
                     {/* Left side: Title and subtitle */}
-                    <Box>
+                    <Box sx={{ minWidth: 0, flex: 1 }}>
                         <Typography
                             sx={{
                                 fontSize: 15,
@@ -91,7 +99,16 @@ function RecentWorkOrders({ data }: RecentWorkOrdersProps) {
                     </Box>
 
                     {/* Right side: Count */}
-                    <Box sx={{ textAlign: "right", flexShrink: 0 }}>
+                    <Box
+                        sx={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "flex-end",
+                            flexWrap: "wrap",
+                            gap: 0.7,
+                            flexShrink: 0,
+                        }}
+                    >
                         <Chip
                             label={`${data.length} Orders`}
                             size="small"
@@ -103,7 +120,22 @@ function RecentWorkOrders({ data }: RecentWorkOrdersProps) {
                                 "& .MuiChip-label": { px: 0.8 },
                             }}
                         />
-
+                        {viewAllPath && (
+                            <Button
+                                size="small"
+                                variant="contained"
+                                onClick={() => navigate(viewAllPath)}
+                                sx={{
+                                    fontSize: 11,
+                                    fontWeight: 600,
+                                    textTransform: "none",
+                                    minWidth: "auto",
+                                    px: 1,
+                                }}
+                            >
+                                View All
+                            </Button>
+                        )}
 
                     </Box>
                 </Box>

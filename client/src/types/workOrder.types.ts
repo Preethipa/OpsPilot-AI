@@ -132,3 +132,12 @@ export interface WorkOrderActivitiesResponse {
   count: number;
   activities: WorkOrderActivity[];
 }
+
+export interface WorkOrderStatusSummary {
+  open: number;
+  assigned: number;
+  inProgress: number;
+  onHold?: number;
+  completed: number;
+  cancelled?: number;
+}
