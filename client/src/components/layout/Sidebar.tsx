@@ -59,7 +59,8 @@ const navigationByRole: Record<UserRole, NavigationItem[]> = {
         {
             label: "Customers",
             icon: <BusinessRounded />,
-            enabled: false,
+              path: "/admin/customers",
+    enabled: true,
         },
         {
             label: "Team Management",

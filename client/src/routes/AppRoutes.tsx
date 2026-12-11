@@ -11,6 +11,7 @@ import ProtectedRoute from "./ProtectedRoute";
 import RoleRedirect from "./RoleRedirect";
 import WorkOrders from "../pages/admin/WorkOrders";
 import MyWorkOrders from "../pages/technician/MyWorkOrders";
+import Customers from "../pages/admin/Customers";
 
 function AppRoutes() {
     return (
@@ -28,6 +29,7 @@ function AppRoutes() {
                     path="/admin/work-orders"
                     element={<WorkOrders />}
                 />
+                <Route path="/admin/customers" element={<Customers />} />
             </Route>
 
             <Route element={<ProtectedRoute allowedRoles={["manager"]} />}>
