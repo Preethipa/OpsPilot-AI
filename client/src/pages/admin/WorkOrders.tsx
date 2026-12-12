@@ -156,7 +156,7 @@ function WorkOrders() {
     const [formDialogOpen, setFormDialogOpen] = useState(false);
     const [selectedFormWorkOrderId, setSelectedFormWorkOrderId] =
         useState<string | null>(null);
-const [deletingWorkOrderId, setDeletingWorkOrderId] = useState<string | null>(null);
+    const [deletingWorkOrderId, setDeletingWorkOrderId] = useState<string | null>(null);
 
     const handleViewWorkOrder = (id: string) => {
         setSelectedWorkOrderId(id);
@@ -257,10 +257,10 @@ const [deletingWorkOrderId, setDeletingWorkOrderId] = useState<string | null>(nu
             confirmColor: "#dc2626",
 
             onConfirm: async () => {
-                  if (deletingWorkOrderId) return;
+                if (deletingWorkOrderId) return;
                 try {
                     setError("");
-                     setDeletingWorkOrderId(order._id);
+                    setDeletingWorkOrderId(order._id);
 
                     await workOrderService.deleteWorkOrder(order._id);
 
@@ -282,7 +282,6 @@ const [deletingWorkOrderId, setDeletingWorkOrderId] = useState<string | null>(nu
         });
 
     };
-
 
 
     // RESET FILTERS
@@ -309,7 +308,6 @@ const [deletingWorkOrderId, setDeletingWorkOrderId] = useState<string | null>(nu
                         borderRadius: 2,
                         px: 2,
                         py: 1.5,
-                        mb: 1.5,
                     }}
                 >
                     <Box
@@ -887,11 +885,11 @@ const [deletingWorkOrderId, setDeletingWorkOrderId] = useState<string | null>(nu
                                                                             },
                                                                         }}
                                                                     >
-                                                                          {deletingWorkOrderId === order._id ? (
-    <CircularProgress size={16} />
-  ) : (
-    <DeleteOutlineRounded fontSize="small" />
-  )}
+                                                                        {deletingWorkOrderId === order._id ? (
+                                                                            <CircularProgress size={16} />
+                                                                        ) : (
+                                                                            <DeleteOutlineRounded fontSize="small" />
+                                                                        )}
                                                                     </IconButton>
                                                                 </span>
                                                             </Tooltip>

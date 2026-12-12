@@ -16,22 +16,42 @@ import {
 
 const router = express.Router();
 
-// Create asset
-router.post("/", protect, authorize("admin", "manager"), createAsset);
+// Create asset - Admin and Manager
+router.post(
+  "/",
+  protect,
+  authorize("admin", "manager"),
+  createAsset
+);
 
-// Get all assets
+// Get assets - Admin, Manager, and Technician
 router.get("/", protect, getAssets);
 
-// Get asset by ID
+// Get asset details - Admin, Manager, and Technician
 router.get("/:id", protect, getAssetById);
 
-// Update asset
-router.put("/:id", protect, authorize("admin", "manager"), updateAsset);
+// Update asset - Admin and Manager
+router.put(
+  "/:id",
+  protect,
+  authorize("admin", "manager"),
+  updateAsset
+);
 
-// Update asset status
-router.patch("/:id/status", protect, authorize("admin", "manager"), updateAssetStatus);
+// Update asset status - Admin and Manager
+router.patch(
+  "/:id/status",
+  protect,
+  authorize("admin", "manager"),
+  updateAssetStatus
+);
 
-// Delete asset (Admin only)
-router.delete("/:id", protect, authorize("admin"), deleteAsset);
+// Delete asset - Admin only
+router.delete(
+  "/:id",
+  protect,
+  authorize("admin"),
+  deleteAsset
+);
 
 export default router;

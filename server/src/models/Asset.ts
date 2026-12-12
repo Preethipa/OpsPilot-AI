@@ -21,6 +21,7 @@ export interface IAsset {
   description?: string | undefined;
   status: AssetStatus;
   createdBy: Types.ObjectId;
+  assignedTechnician?: Types.ObjectId | undefined;
 }
 
 const assetSchema = new Schema<IAsset>(
@@ -43,6 +44,11 @@ const assetSchema = new Schema<IAsset>(
       type: Schema.Types.ObjectId,
       ref: "Customer",
       required: [true, "Customer is required"],
+    },
+
+    assignedTechnician: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
     },
 
     category: {

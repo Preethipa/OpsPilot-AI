@@ -20,11 +20,12 @@ import StatusChip from "../common/StatusChip";
 import { useNavigate } from "react-router-dom";
 
 interface RecentWorkOrdersProps {
+    subTitle:string;
     data: RecentWorkOrder[];
     viewAllPath?: string;
 }
 
-function RecentWorkOrders({ data, viewAllPath }: RecentWorkOrdersProps) {
+function RecentWorkOrders({subTitle, data, viewAllPath }: RecentWorkOrdersProps) {
     const navigate = useNavigate();
     const formatDate = (date: string) =>
         new Date(date).toLocaleDateString("en-IN", {
@@ -94,7 +95,7 @@ function RecentWorkOrders({ data, viewAllPath }: RecentWorkOrdersProps) {
                                 color: "#929CAF",
                             }}
                         >
-                            Latest work orders across your operations
+                         {subTitle ? subTitle :"Latest work orders across your operations"}   
                         </Typography>
                     </Box>
 

@@ -54,7 +54,8 @@ const navigationByRole: Record<UserRole, NavigationItem[]> = {
         {
             label: "Assets",
             icon: <Inventory2Rounded />,
-            enabled: false,
+            path: "/admin/assets",
+            enabled: true,
         },
         {
             label: "Customers",
@@ -94,7 +95,8 @@ const navigationByRole: Record<UserRole, NavigationItem[]> = {
         {
             label: "Assets",
             icon: <Inventory2Rounded />,
-            enabled: false,
+              path: "/manager/assets",
+            enabled: true,
         },
         {
             label: "Customers",
@@ -119,6 +121,12 @@ const navigationByRole: Record<UserRole, NavigationItem[]> = {
             path: "/technician/work-orders",
             icon: <AssignmentOutlined />,
             enabled: true
+        },
+          {
+            label: "Assets",
+            icon: <Inventory2Rounded />,
+              path: "/technician/assets",
+            enabled: true,
         },
     ],
 };

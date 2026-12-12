@@ -1,5 +1,5 @@
 
-import { useEffect } from "react";
+import { useState, useEffect } from "react";
 
 import {
     Alert,
@@ -7,7 +7,11 @@ import {
     CircularProgress,
     Grid,
     Typography,
-    Chip
+    Chip,
+    FormControl,
+    Select,
+    MenuItem,
+    Button,
 } from "@mui/material";
 
 import {
@@ -17,6 +21,10 @@ import {
     PeopleAltRounded,
     AdminPanelSettingsRounded,
     WarningAmberRounded,
+    Inventory2Outlined,
+    PeopleOutlined,
+    AddOutlined,
+    AssignmentOutlined,
 } from "@mui/icons-material";
 
 import DashboardLayout from "../../layouts/DashboardLayout";
@@ -29,17 +37,35 @@ import RecentWorkOrders from "../../components/dashboard/RecentWorkOrders";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { fetchAdminDashboard } from "../../store/thunks/dashboardThunk";
 import TechnicianWorkload from "../../components/dashboard/TechnicianWorkload";
+import WorkOrderPriorityChart from "../../components/dashboard/WorkOrderPriorityChart";
+import type { DashboardPeriod } from "../../services/dashboardService";
+import { useNavigate } from "react-router-dom";
+import WorkOrderFormDialog from "../../components/workOrders/WorkOrderFormDialog";
+
+const dashboardPeriodOptions: {
+    label: string;
+    value: DashboardPeriod;
+}[] = [
+        { label: "All Time", value: "all" },
+        { label: "Today", value: "today" },
+        { label: "Last 7 Days", value: "last7days" },
+        { label: "Last 30 Days", value: "last30days" },
+        { label: "This Year", value: "thisyear" },
+    ];
 
 function AdminDashboard() {
     const dispatch = useAppDispatch();
-
+    const navigate = useNavigate();
+    const [createWorkOrderOpen, setCreateWorkOrderOpen] = useState(false);
     const { data, loading, error } = useAppSelector(
         (state) => state.dashboard
     );
 
+    const [period, setPeriod] = useState<DashboardPeriod>("all");
+
     useEffect(() => {
-        dispatch(fetchAdminDashboard());
-    }, [dispatch]);
+        dispatch(fetchAdminDashboard(period));
+    }, [dispatch, period]);
 
     const completionRate =
         data && data.stats.totalWorkOrders > 0
@@ -85,7 +111,6 @@ function AdminDashboard() {
                 {data && (
                     <>
                         {/* Business Overview */}
-                        {/* Business Overview */}
                         <Box
                             sx={{
                                 display: "flex",
@@ -96,7 +121,6 @@ function AdminDashboard() {
                                 borderRadius: 2,
                                 px: { xs: 1.2, sm: 2 },
                                 py: { xs: 1.2, sm: 1.5 },
-                                mb: 1.5,
                                 width: "100%",
                             }}
                         >
@@ -139,10 +163,40 @@ function AdminDashboard() {
                                     Admin Workspace · Manage your operations in one place
                                 </Typography>
                             </Box>
+                            <Box
+                            // sx={{
+                            //     display: { xs: "block", sm: "none" },
+                            //     // mt: isMobile ? 0 : 1.2,
+                            // }}
+                            >
+                                <FormControl size="small" sx={{ minWidth: 150 }}>
+                                    <Select
+                                        value={period}
+                                        onChange={(event) =>
+                                            setPeriod(event.target.value as DashboardPeriod)
+                                        }
+                                        sx={{
+                                            height: 36,
+                                            fontSize: 12,
+                                            borderRadius: "8px",
+                                            backgroundColor: "#fff",
+                                            "& .MuiSelect-select": {
+                                                py: 1,
+                                            },
+                                        }}
+                                    >
+                                        {dashboardPeriodOptions.map((option) => (
+                                            <MenuItem key={option.value} value={option.value}>
+                                                {option.label}
+                                            </MenuItem>
+                                        ))}
+                                    </Select>
+                                </FormControl>
+                            </Box>
                         </Box>
 
                         {/* Statistics */}
-                        <Grid container spacing={1.2} sx={{ mb: 1.5 }}>
+                        <Grid container spacing={1.2} sx={{ mb: 1 }}>
                             <Grid size={{ xs: 6, md: 3 }}>
                                 <StatCard
                                     title="Total Assets"
@@ -169,7 +223,7 @@ function AdminDashboard() {
                                 <StatCard
                                     title="Work Orders"
                                     value={data.stats.totalWorkOrders}
-                                    subtitle="Total work orders"
+                                    subtitle="Total work orders ● selected period"
                                     icon={<AssignmentRounded />}
                                     iconColor="#E99A27"
                                     iconBackground="#FFF4E3"
@@ -188,15 +242,113 @@ function AdminDashboard() {
                             </Grid>
                         </Grid>
 
+                        <Box>
+                            <Box
+                                sx={{
+                                    display: "flex",
+                                    justifyContent: "space-between",
+                                    alignItems: "center",
+                                    mb: 0.5,
+                                }}
+                            >
+                                <Box>
+                                    <Typography sx={{ fontSize: 15, fontWeight: 700, color: "#172B4D" }}>
+                                        Quick Actions
+                                    </Typography>
+                                    <Typography sx={{ fontSize: 11, color: "#64748B" }}>
+                                        Frequently used operations
+                                    </Typography>
+                                </Box>
+                            </Box>
+
+                            <Grid container spacing={1.2}>
+                                <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+                                    <Button
+                                        fullWidth
+                                        onClick={() => setCreateWorkOrderOpen(true)}
+                                        startIcon={<AddOutlined />}
+                                        sx={{
+                                            justifyContent: "flex-start",
+                                            p: 1.5,
+                                            border: "1px solid #E2E8F0",
+                                            borderRadius: 2,
+                                            color: "#334155",
+                                            textTransform: "none",
+                                            fontWeight: 600,
+                                        }}
+                                    >
+                                        Create Work Order
+                                    </Button>
+                                </Grid>
+
+                                <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+                                    <Button
+                                        fullWidth
+                                        onClick={() => navigate("/admin/work-orders")}
+                                        startIcon={<AssignmentOutlined />}
+                                        sx={{
+                                            justifyContent: "flex-start",
+                                            p: 1.5,
+                                            border: "1px solid #E2E8F0",
+                                            borderRadius: 2,
+                                            color: "#334155",
+                                            textTransform: "none",
+                                            fontWeight: 600,
+                                        }}
+                                    >
+                                        View Work Orders
+                                    </Button>
+                                </Grid>
+
+                                <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+                                    <Button
+                                        fullWidth
+                                        onClick={() => navigate("/admin/customers")}
+                                        startIcon={<PeopleOutlined />}
+                                        sx={{
+                                            justifyContent: "flex-start",
+                                            p: 1.5,
+                                            border: "1px solid #E2E8F0",
+                                            borderRadius: 2,
+                                            color: "#334155",
+                                            textTransform: "none",
+                                            fontWeight: 600,
+                                        }}
+                                    >
+                                        Manage Customers
+                                    </Button>
+                                </Grid>
+
+                                <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+                                    <Button
+                                        fullWidth
+                                        onClick={() => navigate("/admin/assets")}
+                                        startIcon={<Inventory2Outlined />}
+                                        sx={{
+                                            justifyContent: "flex-start",
+                                            p: 1.5,
+                                            border: "1px solid #E2E8F0",
+                                            borderRadius: 2,
+                                            color: "#334155",
+                                            textTransform: "none",
+                                            fontWeight: 600,
+                                        }}
+                                    >
+                                        Manage Assets
+                                    </Button>
+                                </Grid>
+                            </Grid>
+                        </Box>
+
                         <Grid container spacing={2}>
-                            <Grid size={{ xs: 12, sm: data.stats.overdueWorkOrders > 0 ? 12 : 6 }}>
+                            <Grid size={{ xs: 12, sm: data.stats.overdueWorkOrders > 0 ? 6 : 12 }}>
                                 {/* Completion Rate */}
                                 <Box
                                     sx={{
                                         bgcolor: "#FFFFFF",
                                         borderRadius: 2,
                                         p: 1.5,
-                                        mb: 1.5,
+                                        mb: 0.8,
                                         border: "1px solid #EEF0F5",
                                     }}
                                 >
@@ -298,7 +450,7 @@ function AdminDashboard() {
 
 
                         {/* Performance Analytics */}
-                        <Box sx={{ mb: 0.8 }}>
+                        <Box sx={{ mb: 0.5 }}>
                             <Typography
                                 sx={{
                                     fontSize: 14,
@@ -325,20 +477,39 @@ function AdminDashboard() {
 
                             <Grid size={{ xs: 12, md: 3.5 }}>
                                 <WorkOrderStatusChart
+                                    subTitle='Current status distribution ● Selected period'
                                     status={data.workOrderStatus}
                                 />
                             </Grid>
                             <Grid size={{ xs: 12, md: 3.5 }}>
+                                <WorkOrderPriorityChart
+                                    subTitle='Work orders by priority ● Selected period'
+                                    priority={data.workOrderPriority} />
+                            </Grid>
+                            <Grid size={{ xs: 12, md: 4.5 }}>
                                 <TechnicianWorkload data={data.technicianWorkload} />
+                            </Grid>
+                            <Grid size={{ xs: 12, md: 7.5 }}>
+
+                                {/* Recent Work Orders */}
+                                <RecentWorkOrders subTitle=' Latest work orders in selected period'
+                                    data={data.recentWorkOrders} />
                             </Grid>
                         </Grid>
 
 
-                        {/* Recent Work Orders */}
-                        <RecentWorkOrders data={data.recentWorkOrders} />
                     </>
                 )}
             </Box>
+            <WorkOrderFormDialog
+                open={createWorkOrderOpen}
+                workOrderId={null}
+                onClose={() => setCreateWorkOrderOpen(false)}
+                onSuccess={() => {
+                    setCreateWorkOrderOpen(false);
+                    dispatch(fetchAdminDashboard(period));
+                }}
+            />
         </DashboardLayout>
     );
 }
