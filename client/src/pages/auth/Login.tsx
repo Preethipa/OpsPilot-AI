@@ -24,7 +24,7 @@ import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { loginThunk } from "../../store/thunks/authThunk";
 import { clearAuthError } from "../../store/slices/authSlice";
 
-import "./Login.css";
+import "./login.css";
 
 function Login() {
     const dispatch = useAppDispatch();
