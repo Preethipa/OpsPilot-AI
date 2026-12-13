@@ -13,6 +13,7 @@ import WorkOrders from "../pages/admin/WorkOrders";
 import MyWorkOrders from "../pages/technician/MyWorkOrders";
 import Customers from "../pages/admin/Customers";
 import Assets from "../pages/admin/Assets";
+import Technicians from "../pages/admin/Technicians";
 
 function AppRoutes() {
     return (
@@ -31,6 +32,10 @@ function AppRoutes() {
                     element={<WorkOrders />}
                 /><Route path="/admin/assets" element={<Assets />} />
                 <Route path="/admin/customers" element={<Customers />} />
+                <Route
+                    path="/admin/technicians"
+                    element={<Technicians />}
+                />
             </Route>
 
             <Route element={<ProtectedRoute allowedRoles={["manager"]} />}>
@@ -44,6 +49,10 @@ function AppRoutes() {
                     element={<WorkOrders />}
                 />
                 <Route path="/manager/assets" element={<Assets />} />
+                <Route
+                    path="/manager/technicians"
+                    element={<Technicians />}
+                />
             </Route>
 
             <Route element={<ProtectedRoute allowedRoles={["technician"]} />}>

@@ -15,8 +15,6 @@ import {
     Stack,
     TextField,
     Typography,
-    useMediaQuery,
-    useTheme,
 } from "@mui/material";
 
 import {
@@ -142,8 +140,6 @@ function AssetFormDrawer({
     onClose,
     onSuccess,
 }: AssetFormDrawerProps) {
-    const theme = useTheme();
-    const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
     const isEditMode = Boolean(assetId);
 
     const [formData, setFormData] = useState<AssetFormData>(getEmptyForm);

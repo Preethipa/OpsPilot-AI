@@ -60,13 +60,14 @@ const navigationByRole: Record<UserRole, NavigationItem[]> = {
         {
             label: "Customers",
             icon: <BusinessRounded />,
-              path: "/admin/customers",
-    enabled: true,
+            path: "/admin/customers",
+            enabled: true,
         },
         {
-            label: "Team Management",
+            label: "Technician Management",
             icon: <PeopleAltRounded />,
-            enabled: false,
+            path: "/admin/technicians",
+            enabled: true,
         },
         {
             label: "Reports & Analytics",
@@ -95,7 +96,7 @@ const navigationByRole: Record<UserRole, NavigationItem[]> = {
         {
             label: "Assets",
             icon: <Inventory2Rounded />,
-              path: "/manager/assets",
+            path: "/manager/assets",
             enabled: true,
         },
         {
@@ -104,9 +105,10 @@ const navigationByRole: Record<UserRole, NavigationItem[]> = {
             enabled: false,
         },
         {
-            label: "Reports & Analytics",
-            icon: <BarChartRounded />,
-            enabled: false,
+            label: "Technicians",
+            icon: <PeopleAltRounded />,
+            path: "/manager/technicians",
+            enabled: true,
         },
     ],
     technician: [
@@ -122,10 +124,10 @@ const navigationByRole: Record<UserRole, NavigationItem[]> = {
             icon: <AssignmentOutlined />,
             enabled: true
         },
-          {
+        {
             label: "Assets",
             icon: <Inventory2Rounded />,
-              path: "/technician/assets",
+            path: "/technician/assets",
             enabled: true,
         },
     ],

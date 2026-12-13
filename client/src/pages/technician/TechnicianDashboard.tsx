@@ -771,7 +771,7 @@ function TechnicianDashboard() {
                                 </Card>
                             </Grid>
                             <Grid size={{ xs: 12, sm: 6 }}>
-                                <WorkOrderPriorityChart
+                                <WorkOrderPriorityChart subTitle=""
                                     priority={prioritySummary}
                                 />
                             </Grid>
@@ -785,7 +785,7 @@ function TechnicianDashboard() {
 
 
                         <Box sx={{ mt: 1 }}>
-                            <RecentWorkOrders data={recentWorkOrders} viewAllPath="/technician/work-orders" />
+                            <RecentWorkOrders subTitle='' data={recentWorkOrders} viewAllPath="/technician/work-orders" />
                         </Box>
                     </>
                 )}
