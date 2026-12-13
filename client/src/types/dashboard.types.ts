@@ -30,6 +30,7 @@ export interface AdminDashboardResponse {
     monthlyWorkOrders: MonthlyWorkOrder[];
     recentWorkOrders: RecentWorkOrder[];
     technicianWorkload: TechnicianWorkload[];
+    workOrderPriority: WorkOrderPrioritySummary;
 }
 
 export interface DashboardState {
@@ -68,4 +69,11 @@ export interface TechnicianWorkload {
     technicianId: string;
     technicianName: string;
     activeWorkOrders: number;
+}
+
+export interface WorkOrderPrioritySummary {
+    low: number;
+    medium: number;
+    high: number;
+    urgent: number;
 }

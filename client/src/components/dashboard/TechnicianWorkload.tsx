@@ -61,7 +61,7 @@ function TechnicianWorkload({ data }: TechnicianWorkloadProps) {
             </Box>
 
             <Box sx={{
-                height: 130,
+                height: 220,
                 overflowY: "auto",
                 overflowX: "hidden",
                 pr: 0.8,

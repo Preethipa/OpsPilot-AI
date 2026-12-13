@@ -21,6 +21,93 @@ interface TechnicianResult {
   name: string;
 }
 
+interface RecentWorkOrderResult {
+  _id: mongoose.Types.ObjectId;
+  workOrderNumber: string;
+  title: string;
+  customer: {
+    customerName: string;
+  } | null;
+  asset: {
+    assetName: string;
+    assetCode: string;
+  } | null;
+  assignedTechnician: {
+    name: string;
+  } | null;
+  priority: "low" | "medium" | "high" | "urgent";
+  status: string;
+  createdAt: Date;
+}
+
+type DashboardPeriod =
+  | "all"
+  | "today"
+  | "last7days"
+  | "last30days"
+  | "thisyear";
+
+const getDashboardDateFilter = (
+  period: DashboardPeriod,
+  timezoneOffset: number
+) => {
+  if (period === "all") {
+    return {};
+  }
+
+  const now = new Date();
+  const localNow = new Date(
+    now.getTime() - timezoneOffset * 60_000
+  );
+
+  const localStart = new Date(
+    Date.UTC(
+      localNow.getUTCFullYear(),
+      localNow.getUTCMonth(),
+      localNow.getUTCDate()
+    )
+  );
+
+  let start: Date;
+  let end: Date;
+
+  switch (period) {
+    case "today":
+      start = localStart;
+      end = new Date(localStart.getTime() + 86400000);
+      break;
+
+    case "last7days":
+      start = new Date(localStart.getTime() - 6 * 86400000);
+      end = new Date(localStart.getTime() + 86400000);
+      break;
+
+    case "last30days":
+      start = new Date(localStart.getTime() - 29 * 86400000);
+      end = new Date(localStart.getTime() + 86400000);
+      break;
+
+    case "thisyear":
+      start = new Date(
+        Date.UTC(localNow.getUTCFullYear(), 0, 1)
+      );
+      end = new Date(
+        Date.UTC(localNow.getUTCFullYear() + 1, 0, 1)
+      );
+      break;
+  }
+
+  const offset = timezoneOffset * 60_000;
+
+  return {
+    createdAt: {
+      $gte: new Date(start.getTime() + offset),
+      $lt: new Date(end.getTime() + offset),
+    },
+  };
+};
+
+
 // Admin Dashboard
 router.get(
   "/dashboard",
@@ -28,6 +115,32 @@ router.get(
   authorize("admin"),
   async (req: Request, res: Response): Promise<void> => {
     try {
+      const allowedPeriods: DashboardPeriod[] = [
+        "all",
+        "today",
+        "last7days",
+        "last30days",
+        "thisyear",
+      ];
+
+      const requestedPeriod = req.query.period;
+
+      const period: DashboardPeriod =
+        typeof requestedPeriod === "string" &&
+          allowedPeriods.includes(requestedPeriod as DashboardPeriod)
+          ? (requestedPeriod as DashboardPeriod)
+          : "all";
+
+      const timezoneOffsetValue = Number(req.query.timezoneOffset);
+
+      const timezoneOffset = Number.isFinite(timezoneOffsetValue)
+        ? Math.max(-720, Math.min(840, timezoneOffsetValue))
+        : 0;
+
+      const dateFilter = getDashboardDateFilter(
+        period,
+        timezoneOffset
+      );
       const now = new Date();
 
       const startDate = new Date(
@@ -81,24 +194,24 @@ router.get(
       });
 
       // Recent work orders
-      const recentWorkOrders = await WorkOrder.find()
+      const recentWorkOrders = await WorkOrder.find(dateFilter)
         .select(
           "workOrderNumber title customer asset assignedTechnician priority status createdAt"
         )
         .sort({ createdAt: -1 })
         .limit(5)
-        .populate<{ customer: { customerName: string } | null }>(
+        .populate<{ customer: RecentWorkOrderResult["customer"] }>(
           "customer",
           "customerName"
         )
-        .populate<{
-          asset: { assetName: string; assetCode: string } | null;
-        }>("asset", "assetName assetCode")
-        .populate<{ assignedTechnician: { name: string } | null }>(
-          "assignedTechnician",
-          "name"
+        .populate<{ asset: RecentWorkOrderResult["asset"] }>(
+          "asset",
+          "assetName assetCode"
         )
-        .lean();
+        .populate<{
+          assignedTechnician: RecentWorkOrderResult["assignedTechnician"];
+        }>("assignedTechnician", "name")
+        .lean<RecentWorkOrderResult[]>();
 
       // Fetch dashboard statistics and technician workload
       const [
@@ -115,25 +228,26 @@ router.get(
         cancelledWorkOrders,
         technicians,
         technicianWorkloadResults,
+        priorityResults
       ] = await Promise.all([
         Asset.countDocuments(),
 
         Customer.countDocuments(),
 
-        WorkOrder.countDocuments(),
+        WorkOrder.countDocuments(dateFilter),
 
         User.countDocuments({
           role: "technician",
           isActive: true,
         }),
 
-        WorkOrder.countDocuments({ status: "open" }),
+        WorkOrder.countDocuments({ ...dateFilter, status: "open" }),
 
-        WorkOrder.countDocuments({ status: "assigned" }),
+        WorkOrder.countDocuments({ ...dateFilter, status: "assigned" }),
 
-        WorkOrder.countDocuments({ status: "in_progress" }),
+        WorkOrder.countDocuments({ ...dateFilter, status: "in_progress" }),
 
-        WorkOrder.countDocuments({ status: "completed" }),
+        WorkOrder.countDocuments({ ...dateFilter, status: "completed" }),
 
         WorkOrder.countDocuments({
           dueDate: {
@@ -142,9 +256,9 @@ router.get(
           status: { $nin: ["completed", "cancelled"] },
         }),
 
-        WorkOrder.countDocuments({ status: "on_hold" }),
+        WorkOrder.countDocuments({ ...dateFilter, status: "on_hold" }),
 
-        WorkOrder.countDocuments({ status: "cancelled" }),
+        WorkOrder.countDocuments({ ...dateFilter, status: "cancelled" }),
 
         // Get active technicians
         User.find({
@@ -169,6 +283,22 @@ router.get(
             },
           },
         ]),
+        // Work order priority counts
+        WorkOrder.aggregate<{
+          _id: "low" | "medium" | "high" | "urgent";
+          count: number;
+        }>([
+          {
+            $match: dateFilter,
+          },
+          {
+            $group: {
+              _id: "$priority",
+              count: { $sum: 1 },
+            },
+          },
+        ]),
+
       ]);
 
       // Format technician workload
@@ -182,11 +312,17 @@ router.get(
           )?.activeWorkOrders ?? 0,
       }));
 
+      const workOrderPriority = {
+        low: priorityResults.find((item) => item._id === "low")?.count ?? 0,
+        medium: priorityResults.find((item) => item._id === "medium")?.count ?? 0,
+        high: priorityResults.find((item) => item._id === "high")?.count ?? 0,
+        urgent: priorityResults.find((item) => item._id === "urgent")?.count ?? 0,
+      };
       // Dashboard API response
       res.status(200).json({
         success: true,
         message: "Admin dashboard data fetched successfully",
-
+        period,
         user: {
           id: req.user?._id,
           name: req.user?.name,
@@ -228,6 +364,7 @@ router.get(
         })),
 
         technicianWorkload,
+        workOrderPriority
       });
     } catch (error: unknown) {
       console.error("Admin dashboard error:", error);

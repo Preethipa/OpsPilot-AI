@@ -18,7 +18,7 @@ import {
 } from "@mui/icons-material";
 import WorkOrderPriorityChart from "../../components/dashboard/WorkOrderPriorityChart";
 import WorkOrderStatusChart from "../../components/dashboard/WorkOrderStatusChart";
-import type {  RecentWorkOrder } from "../../types/dashboard.types";
+import type { RecentWorkOrder } from "../../types/dashboard.types";
 import { useAppSelector } from "../../store/hooks";
 import DashboardLayout from "../../layouts/DashboardLayout";
 import workOrderService from "../../services/workOrderService";
@@ -75,15 +75,15 @@ function ManagerDashboard() {
 
     const overdueCount = overdueWorkOrders.length;
 
-  
-  const statusSummary: WorkOrderStatusSummary ={
-    open: countByStatus("open"),
-    assigned: countByStatus("assigned"),
-    inProgress: countByStatus("in_progress"),
-    onHold: countByStatus("on_hold"),
-    completed: countByStatus("completed"),
-    cancelled: countByStatus("cancelled"),
-};
+
+    const statusSummary: WorkOrderStatusSummary = {
+        open: countByStatus("open"),
+        assigned: countByStatus("assigned"),
+        inProgress: countByStatus("in_progress"),
+        onHold: countByStatus("on_hold"),
+        completed: countByStatus("completed"),
+        cancelled: countByStatus("cancelled"),
+    };
     const prioritySummary = {
         low: countByPriority("low"),
         medium: countByPriority("medium"),
@@ -482,16 +482,16 @@ function ManagerDashboard() {
                             sx={{ mb: 1.2, alignItems: "stretch" }}
                         >
                             <Grid size={{ xs: 12, md: 6 }}>
-                                <WorkOrderStatusChart status={statusSummary} />
+                                <WorkOrderStatusChart subTitle='' status={statusSummary} />
                             </Grid>
 
                             <Grid size={{ xs: 12, md: 6 }}>
-                                <WorkOrderPriorityChart priority={prioritySummary} />
+                                <WorkOrderPriorityChart subTitle='' priority={prioritySummary} />
                             </Grid>
                         </Grid>
 
                         {/* Recent Work Orders */}
-                        <RecentWorkOrders data={recentWorkOrders} />
+                        <RecentWorkOrders subTitle='' data={recentWorkOrders} viewAllPath='' />
                     </>
                 )}
             </Box>

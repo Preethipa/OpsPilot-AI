@@ -3,16 +3,17 @@ import { createAsyncThunk } from "@reduxjs/toolkit";
 import axios from "axios";
 import { getAdminDashboard } from "../../services/dashboardService";
 import type { AdminDashboardResponse } from "../../types/dashboard.types";
+import type { DashboardPeriod } from "../../services/dashboardService";
 
 export const fetchAdminDashboard = createAsyncThunk<
   AdminDashboardResponse,
-  void,
+  DashboardPeriod,
   { rejectValue: string }
 >(
   "dashboard/fetchAdminDashboard",
-  async (_, { rejectWithValue }) => {
+  async (period, { rejectWithValue }) => {
     try {
-      return await getAdminDashboard();
+      return await getAdminDashboard(period);
     } catch (error: unknown) {
       if (axios.isAxiosError<{ message?: string }>(error)) {
         return rejectWithValue(

@@ -2,6 +2,7 @@
 import { Box, Typography } from "@mui/material";
 
 interface WorkOrderPriorityChartProps {
+  subTitle: string;
   priority: {
     low: number;
     medium: number;
@@ -11,6 +12,7 @@ interface WorkOrderPriorityChartProps {
 }
 
 function WorkOrderPriorityChart({
+  subTitle,
   priority,
 }: WorkOrderPriorityChartProps) {
   const priorityData = [
@@ -34,7 +36,7 @@ function WorkOrderPriorityChart({
         bgcolor: "#FFFFFF",
         border: "1px solid #EEF0F6",
         borderRadius: 2.5,
-          fontFamily: "inherit",
+        fontFamily: "inherit",
       }}
     >
       <Typography sx={{ fontSize: 13, fontWeight: 800, color: "#18233D" }}>
@@ -42,16 +44,16 @@ function WorkOrderPriorityChart({
       </Typography>
 
       <Typography sx={{ fontSize: 9, color: "#929CAF", mt: 0.2 }}>
-        Work orders by priority
+        {subTitle ? subTitle : " Work orders by priority"}
       </Typography>
 
-     <Box sx={{ mt: { xs: 1.5, sm: 2.2 } }}>
+      <Box sx={{ mt: { xs: 1.5, sm: 2.2 } }}>
         {priorityData.map((item) => {
           const percentage =
             total > 0 ? (item.value / total) * 100 : 0;
 
           return (
-<Box key={item.name} sx={{ mb: { xs: 1.4, sm: 1.8 } }}>
+            <Box key={item.name} sx={{ mb: { xs: 1.4, sm: 1.8 } }}>
               <Box
                 sx={{
                   display: "flex",

@@ -126,10 +126,6 @@ const WorkOrderFormDialog = ({
       const theme = useTheme();
 const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
 
-  // ----------------------------------------------
-  // STATE
-  // ----------------------------------------------
-
   const [formData, setFormData] =
     useState<WorkOrderFormData>(initialFormData);
 
